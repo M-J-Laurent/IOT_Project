@@ -1,0 +1,17 @@
+@echo off
+rem Shared settings for the numbered scripts. Edit the values below.
+rem (Any of them can also be overridden by setting the variable in your terminal before running a script.)
+
+if not defined SUBJECT set SUBJECT=jay
+rem webcam index for --cam (0 = first camera)
+if not defined CAM set CAM=0
+rem auto finds the XIAO by its USB vendor id; or use COM3 etc.
+if not defined PORT set PORT=auto
+
+rem Serial link speed. BAUD must equal `const uint32_t BAUD` in firmware\imu_stream\imu_stream.ino (re-upload after editing).
+rem   BAUD 115200 -> RATE 104 at most     BAUD 460800 -> RATE 416     BAUD 921600 -> RATE 833 (untested on this board)
+if not defined RATE set RATE=416
+if not defined BAUD set BAUD=460800
+
+for %%I in ("%~dp0..") do set ROOT=%%~fI
+set PY="%ROOT%\.venv\Scripts\python.exe"

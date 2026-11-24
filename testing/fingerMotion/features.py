@@ -1,0 +1,101 @@
+"""Windowed features + labels for the stage-1/2/3 baseline models.
+
+Per window (default 0.5 s, hop 0.1 s) of the 6 IMU channels:
+  * log band power in N_BANDS log-spaced bands (2 Hz .. 0.45*fs) for each channel and for acc/gyro summed over axes
+  * normalised per recording: the median of that recording's own still windows is subtracted
+    ("relative to this user/mount's noise floor" - the cheapest calibration tier).
+Labels per window:
+  y1  0 = nothing/still, 1 = finger movement, 2 = other motion (hand-only / gesture sets)
+  A   (5,) which fingers are moving (from the nominal metronome trajectory, shifted by a reaction lag)
+  D   (5,) signed position change over the window (nominal or camera positions)
+  P0  (5,) position at the start of the window (the 'previous position' prior)
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from dataio import Recording
+from labels import FINGERS
+
+N_BANDS = 8
+ACTIVE_RANGE = 0.1  # a finger counts as moving if its nominal position changes by more than this inside a window
+
+
+def band_edges(fs: float) -> np.ndarray:
+    return np.geomspace(2.0, 0.45 * fs, N_BANDS + 1)
+
+
+def feature_names() -> list[str]:
+    ch = ["aX", "aY", "aZ", "gX", "gY", "gZ", "acc", "gyr"]
+    return [f"{c}_b{b}" for c in ch for b in range(N_BANDS)]
+
+
+def window_features(seg: np.ndarray, fs: float, edges: np.ndarray) -> np.ndarray:
+    """seg: (L, 6) -> (8 * N_BANDS,) log10 band powers."""
+    L = len(seg)
+    x = (seg - seg.mean(axis=0)) * np.hanning(L)[:, None]
+    P = np.abs(np.fft.rfft(x, axis=0)) ** 2 / L
+    f = np.fft.rfftfreq(L, 1 / fs)
+    bands = np.stack([P[(f >= lo) & (f < hi)].sum(axis=0) for lo, hi in zip(edges[:-1], edges[1:])])  # (nb, 6)
+    grouped = np.stack([bands[:, :3].sum(axis=1), bands[:, 3:].sum(axis=1)], axis=1)                    # (nb, 2)
+    return np.log10(np.hstack([bands, grouped]).T.ravel() + 1e-12)
+
+
+@dataclass
+class Dataset:
+    X: np.ndarray
+    y1: np.ndarray
+    A: np.ndarray
+    D: np.ndarray
+    P0: np.ndarray
+    rec: np.ndarray      # recording index per window
+    tag: np.ndarray      # session tag per window (str)
+    subject: np.ndarray
+    names: list[str]     # recording names, indexed by `rec`
+
+
+def build_dataset(recs: list[Recording], win_s: float = 0.5, hop_s: float = 0.1, labels: str = "nominal",
+                  lag_s: float = 0.15, anchor: bool = True) -> Dataset:
+    cols: dict[str, list] = {k: [] for k in ("X", "y1", "A", "D", "P0", "rec", "tag", "subject")}
+    for k, r in enumerate(recs):
+        fs, L, hop = r.fs, int(round(win_s * r.fs)), max(1, int(round(hop_s * r.fs)))
+        starts = np.arange(0, len(r.t) - L + 1, hop)
+        if len(starts) == 0:
+            continue
+        edges = band_edges(fs)
+        sig = np.hstack([r.acc, r.gyr])
+        feats = np.array([window_features(sig[s:s + L], fs, edges) for s in starts])
+        still = np.array([r.rest_mask[s:s + L].all() for s in starts])
+        if still.sum() >= 3:
+            feats = feats - np.median(feats[still], axis=0)
+        else:
+            print(f"  note: {r.name}: no still baseline windows, features not normalised")
+
+        nom = r.lagged_nominal(lag_s)
+        use_cam = labels == "cam" and r.has_cam
+        pos = r.cam_positions(anchor) if use_cam else nom
+        intended = np.array([f in r.fingers for f in FINGERS])  # fingers this take was meant to move
+        for s, x in zip(starts, feats):
+            i1 = s + L - 1
+            if use_cam:  # intended finger AND the camera actually saw it move (human timing differs from the beeps)
+                active = intended & ((pos[s:i1 + 1].max(axis=0) - pos[s:i1 + 1].min(axis=0)) > ACTIVE_RANGE)
+            else:
+                active = (nom[s:i1 + 1].max(axis=0) - nom[s:i1 + 1].min(axis=0)) > ACTIVE_RANGE
+            in_move = (r.phase[s:s + L] == "MOVE").mean()
+            if r.kind in ("hand", "gesture"):
+                y1 = 2 if in_move > 0.5 else 0
+            else:
+                y1 = 1 if active.any() else 0
+            cols["X"].append(x)
+            cols["y1"].append(y1)
+            cols["A"].append(active)
+            cols["D"].append(pos[i1] - pos[s])
+            cols["P0"].append(pos[s])
+            cols["rec"].append(k)
+            cols["tag"].append(r.tag)
+            cols["subject"].append(r.subject)
+    arr = {k: np.array(v) for k, v in cols.items()}
+    return Dataset(arr["X"], arr["y1"], arr["A"].astype(int), arr["D"], arr["P0"], arr["rec"], arr["tag"],
+                   arr["subject"], [r.name for r in recs])

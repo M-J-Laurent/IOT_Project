@@ -1,0 +1,8 @@
+pyserial
+numpy
+scipy
+pandas
+matplotlib
+opencv-python
+mediapipe
+scikit-learn
