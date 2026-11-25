@@ -42,11 +42,16 @@ def select(args) -> list[Recording]:
 # ============================================================================= spectra
 def cmd_spectra(args):
     recs = select(args)
+    kinds = set(args.kinds.split(","))
+    recs = [r for r in recs if r.kind in kinds]
+    if not recs:
+        raise SystemExit(f"no recordings of kind {sorted(kinds)} (kinds: finger, finger+hand, hand, gesture, rest)")
+    print(f"spectra of kinds {sorted(kinds)}: {len(recs)} recordings")
     by_rate = defaultdict(list)
-    for r in recs:
-        by_rate[r.rate_hz].append(r)
+    for r in recs:  # group by the MEASURED rate (the requested one can differ a lot if the stream was throttled)
+        by_rate[int(round(r.fs / 25.0) * 25)].append(r)
     if len(by_rate) > 1:
-        print(f"note: recordings span sample rates {sorted(by_rate)} Hz - analysed separately")
+        print(f"note: recordings span measured sample rates of about {sorted(by_rate)} Hz - analysed separately")
     for rate, rs in sorted(by_rate.items()):
         spectra_for_rate(rate, rs)
 
@@ -119,7 +124,7 @@ def spectra_for_rate(rate: int, recs: list[Recording]):
         a.legend(fontsize=8)
     fig.tight_layout()
     FIGS.mkdir(exist_ok=True)
-    out = FIGS / f"spectra_{rate}Hz.png"
+    out = FIGS / f"spectra_{rate}Hz_{'-'.join(sorted({r.kind for r in recs}))}.png"
     fig.savefig(out, dpi=120)
     plt.close(fig)
     print(f"\nfigure: {out}")
@@ -229,7 +234,7 @@ def cmd_baseline(args):
 
     warnings.filterwarnings("ignore")
     recs = select(args)
-    ds = build_dataset(recs, args.win, args.hop, args.labels, args.lag)
+    ds = build_dataset(recs, args.win, args.hop, args.labels, args.lag, rich=args.rich)
     groups = {"recording": ds.rec, "tag": ds.tag, "subject": ds.subject}[args.cv]
     n_groups = len(np.unique(groups))
     if n_groups < 2:
@@ -291,7 +296,9 @@ def main():
     ap.add_argument("--subject", help="comma list (default: all)")
     ap.add_argument("--tags", help="comma list (default: all)")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("spectra").set_defaults(fn=cmd_spectra)
+    sp = sub.add_parser("spectra")
+    sp.add_argument("--kinds", default="finger", help="comma list of: finger, finger+hand, hand, gesture (default: finger only)")
+    sp.set_defaults(fn=cmd_spectra)
     sub.add_parser("anchor").set_defaults(fn=cmd_anchor)
 
     d = sub.add_parser("detect")
@@ -309,6 +316,9 @@ def main():
                    help="cam: label which fingers moved / by how much from the (anchored) camera where available, "
                         "else the metronome trajectory")
     b.add_argument("--prior", action="store_true", help="give stage 3 the true previous position as an input")
+    b.add_argument("--rich", action=argparse.BooleanOptionalAction, default=True,
+                   help="signed/orientation features (mean, net change, std, axis correlations) on top of band powers "
+                        "(default on; --no-rich for band powers only)")
     b.add_argument("--win", type=float, default=0.5)
     b.add_argument("--hop", type=float, default=0.1)
     b.add_argument("--lag", type=float, default=0.15, help="reaction lag applied to nominal labels (s)")

@@ -3,8 +3,9 @@ rem Shared settings for the numbered scripts. Edit the values below.
 rem (Any of them can also be overridden by setting the variable in your terminal before running a script.)
 
 if not defined SUBJECT set SUBJECT=jay
-rem webcam index for --cam (0 = first camera)
-if not defined CAM set CAM=0
+rem webcam index for --cam. On this PC: 0 = phone (Pixel virtual camera), 1 = eMeet C960 webcam, 2 = NVIDIA Broadcast.
+rem (find_camera.cmd lists the names)
+if not defined CAM set CAM=1
 rem auto finds the XIAO by its USB vendor id; or use COM3 etc.
 if not defined PORT set PORT=auto
 

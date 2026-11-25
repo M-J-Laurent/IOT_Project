@@ -76,8 +76,15 @@ def angles_to_pos(angles: np.ndarray, calib: dict) -> np.ndarray:
 
 
 WINDOW = "hand cam (preview)"
-MIN_GAP_OPEN_REST = 8.0  # degrees of total flexion between the open and rest poses
+MIN_GAP_OPEN_REST = 8.0  # minimum curl-score gap between the open and rest poses (degrees of flexion for the fingers)
 MIN_GAP_REST_CURL = 30.0
+# The thumb's score (tip-to-pinky-base distance) spans about half the range of the finger bend angles, so it gets
+# smaller gates: (open->rest, rest->curl).
+MIN_GAPS = {"thumb": (4.0, 15.0)}
+
+
+def _gaps(finger: str) -> tuple[float, float]:
+    return MIN_GAPS.get(finger, (MIN_GAP_OPEN_REST, MIN_GAP_REST_CURL))
 
 
 def calib_problems(calib: dict) -> list[str]:
@@ -85,14 +92,15 @@ def calib_problems(calib: dict) -> list[str]:
     out = []
     for f in FINGERS:
         c = calib.get(f, {})
+        g_open, g_curl = _gaps(f)
         if not all(k in c for k in ("open", "rest", "curl")):
             out.append(f"{f}: missing poses")
         elif c["open"] is None:
-            if c["curl"] - c["rest"] < MIN_GAP_REST_CURL:
-                out.append(f"{f}: rest/curl = {c['rest']:.0f}/{c['curl']:.0f} is not clearly increasing (need gap >= {MIN_GAP_REST_CURL:.0f})")
-        elif c["rest"] - c["open"] < MIN_GAP_OPEN_REST or c["curl"] - c["rest"] < MIN_GAP_REST_CURL:
+            if c["curl"] - c["rest"] < g_curl:
+                out.append(f"{f}: rest/curl = {c['rest']:.0f}/{c['curl']:.0f} is not clearly increasing (need gap >= {g_curl:.0f})")
+        elif c["rest"] - c["open"] < g_open or c["curl"] - c["rest"] < g_curl:
             out.append(f"{f}: open/rest/curl = {c['open']:.0f}/{c['rest']:.0f}/{c['curl']:.0f} is not clearly increasing "
-                       f"(need gaps of >= {MIN_GAP_OPEN_REST:.0f} and >= {MIN_GAP_REST_CURL:.0f})")
+                       f"(need gaps of >= {g_open:.0f} and >= {g_curl:.0f})")
     return out
 
 
@@ -101,7 +109,7 @@ def drop_unresolved_open(calib: dict) -> list[str]:
     dropped = []
     for f in FINGERS:
         c = calib[f]
-        if c["open"] is not None and c["rest"] - c["open"] < MIN_GAP_OPEN_REST:
+        if c["open"] is not None and c["rest"] - c["open"] < _gaps(f)[0]:
             c["open"] = None
             dropped.append(f)
     return dropped
@@ -265,6 +273,17 @@ def probe_cameras(max_index: int = 6, seconds: float = 2.5, preview: bool = True
     so you can tell which one is the webcam. Returns the working indices."""
     import cv2
 
+    try:  # DirectShow device names, in the same order OpenCV's CAP_DSHOW indices use
+        from pygrabber.dshow_graph import FilterGraph
+
+        names = FilterGraph().get_input_devices()
+        print("Cameras Windows reports (index: name):")
+        for i, n in enumerate(names):
+            print(f"  {i}: {n}")
+        print()
+    except Exception:
+        names = []
+
     found = []
     for i in range(max_index):
         cap = cv2.VideoCapture(i, cv2.CAP_DSHOW)
@@ -274,14 +293,16 @@ def probe_cameras(max_index: int = 6, seconds: float = 2.5, preview: bool = True
             print(f"  index {i}: nothing")
             continue
         h, w = frame.shape[:2]
-        print(f"  index {i}: works, {w}x{h}" + ("  <- look at the preview window to see which camera this is" if preview else ""))
+        label = f" ({names[i]})" if i < len(names) else ""
+        print(f"  index {i}{label}: works, {w}x{h}")
         found.append(i)
         end = time.time() + seconds
         while preview and time.time() < end:
             ok, frame = cap.read()
             if not ok:
                 break
-            cv2.putText(frame, f"camera index {i}", (15, 40), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (0, 255, 255), 3)
+            cv2.putText(frame, f"camera index {i}" + (f": {names[i]}" if i < len(names) else ""), (15, 40),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 255), 2)
             cv2.imshow("camera probe", frame)
             cv2.waitKey(1)
         cap.release()

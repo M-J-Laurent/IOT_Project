@@ -43,6 +43,24 @@ def window_features(seg: np.ndarray, fs: float, edges: np.ndarray) -> np.ndarray
     return np.log10(np.hstack([bands, grouped]).T.ravel() + 1e-12)
 
 
+def rich_features(seg: np.ndarray) -> np.ndarray:
+    """Signed, orientation-aware features for a (L, 6) window of rest-baseline-subtracted data:
+    per-channel mean, net change (last third minus first third), std, and the pairwise correlations between the
+    three accel axes and between the three gyro axes (which axes move together = the direction of the motion)."""
+    L = len(seg)
+    third = max(1, L // 3)
+    mean = seg.mean(axis=0)
+    change = seg[-third:].mean(axis=0) - seg[:third].mean(axis=0)
+    std = seg.std(axis=0)
+    c = np.corrcoef(seg.T + 1e-9 * np.random.default_rng(0).standard_normal(seg.T.shape))
+    corr = [c[0, 1], c[0, 2], c[1, 2], c[3, 4], c[3, 5], c[4, 5]]
+    return np.hstack([mean, change, std, corr])
+
+
+RICH_NAMES = [f"{k}_{c}" for k in ("mean", "change", "std") for c in ("aX", "aY", "aZ", "gX", "gY", "gZ")] + \
+             ["corr_aXY", "corr_aXZ", "corr_aYZ", "corr_gXY", "corr_gXZ", "corr_gYZ"]
+
+
 @dataclass
 class Dataset:
     X: np.ndarray
@@ -57,7 +75,7 @@ class Dataset:
 
 
 def build_dataset(recs: list[Recording], win_s: float = 0.5, hop_s: float = 0.1, labels: str = "nominal",
-                  lag_s: float = 0.15, anchor: bool = True) -> Dataset:
+                  lag_s: float = 0.15, anchor: bool = True, rich: bool = False) -> Dataset:
     cols: dict[str, list] = {k: [] for k in ("X", "y1", "A", "D", "P0", "rec", "tag", "subject")}
     for k, r in enumerate(recs):
         fs, L, hop = r.fs, int(round(win_s * r.fs)), max(1, int(round(hop_s * r.fs)))
@@ -67,9 +85,13 @@ def build_dataset(recs: list[Recording], win_s: float = 0.5, hop_s: float = 0.1,
         edges = band_edges(fs)
         sig = np.hstack([r.acc, r.gyr])
         feats = np.array([window_features(sig[s:s + L], fs, edges) for s in starts])
+        if rich:  # add signed features computed on the signal with this take's own still baseline removed
+            base = np.median(sig[r.rest_mask], axis=0) if r.rest_mask.sum() > 10 else sig[:int(fs)].mean(axis=0)
+            sb = sig - base
+            feats = np.hstack([feats, np.array([rich_features(sb[s:s + L]) for s in starts])])
         still = np.array([r.rest_mask[s:s + L].all() for s in starts])
         if still.sum() >= 3:
-            feats = feats - np.median(feats[still], axis=0)
+            feats = feats - np.median(feats[still], axis=0)  # (signed features: baseline already removed; this just re-centres)
         else:
             print(f"  note: {r.name}: no still baseline windows, features not normalised")
 

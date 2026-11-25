@@ -1,8 +1,7 @@
 // XIAO MG24 Sense -> streams raw LSM6DS3TR-C accel+gyro over USB serial.
 // Improvements over lab06: configurable ODR / ranges from Python, burst-reads all 6 axes in one
-// I2C transaction, emits a sample whenever the sensor's output changed (not a millis() timer, and not the
-// STATUS flags, which are unreliable when an I2C read takes about as long as a sample period), microsecond
-// timestamps and a sequence counter so the host can detect dropped samples.
+// I2C transaction, samples on the sensor's data-ready flags (not a millis() timer), microsecond timestamps and a
+// sequence counter so the host can detect dropped samples. The I2C clock is set on Wire1 (where the IMU lives).
 //
 // Host -> device commands (newline terminated):
 //   PING                       -> READY
@@ -32,7 +31,6 @@ const uint32_t BAUD = 460800;
 
 int rateHz = 416, accelG = 4, gyroDps = 500;
 bool streaming = false;
-bool haveLast = false;  // true once `last` (previous raw sample) holds data; cleared on START
 uint32_t seq = 0;
 char cmdBuf[48];
 uint8_t cmdLen = 0;
@@ -110,29 +108,34 @@ bool applyRegisters() {
 }
 
 // Timing diagnostics, run with the BENCH command (blocks for ~1.5 s). Reports on the board's own clock:
-//   sensor_hz:   how many distinct new samples the sensor delivers per second while we only poll I2C (should equal the ODR)
-//   xl_hz/g_hz:  how often the accel / gyro ready flags were seen (informational; undercounts when I2C is slow)
-//   i2c_us:      time for one 16-byte status+data read
+//   sensor_hz:   samples per second the stream loop can pick up with both ready flags set, with no serial work (= the ODR if OK)
+//   xl_hz/g_hz:  number of status polls that saw the accel / gyro flag (informational only)
+//   i2c_us:      time for one status read + one 12-byte data read
 //   serial_us:   time to send one typical data line
 //   ctrl1/ctrl2: CTRL1_XL / CTRL2_G register values (high nibble = ODR code, 6 = 416 Hz)
 void bench() {
   streaming = false;
-  uint8_t b[16], prev[12];
-  bool have = false;
-  uint32_t polls = 0, nBoth = 0, nXl = 0, nG = 0;
+  uint8_t b[12], st = 0;
+  uint32_t nBoth = 0, nXl = 0, nG = 0;
+  // 1) exactly what the stream loop does (minus the serial send): poll STATUS, read the data when both flags are set.
+  //    nBoth/s is the sample rate this loop can reach; it should equal the ODR.
   uint32_t t0 = micros();
   while (micros() - t0 < 1000000UL) {
-    imu.readRegisterRegion(b, 0x1E, 16);   // status + temp + gyro + accel (same data the stream reads, plus 4 bytes)
-    polls++;
-    if (b[0] & 1) nXl++;                   // flag counts: only shown for information, they undercount on a slow bus
-    if (b[0] & 2) nG++;
-    if (!have || memcmp(b + 4, prev, 12) != 0) {   // a genuinely new sample, as the stream loop decides it
+    imu.readRegister(&st, 0x1E);
+    if (st & 1) nXl++;      // polls that saw each flag (informational)
+    if (st & 2) nG++;
+    if ((st & 3) == 3) {
+      imu.readRegisterRegion(b, 0x22, 12);
       nBoth++;
-      memcpy(prev, b + 4, 12);
-      have = true;
     }
   }
-  uint32_t elapsed = micros() - t0;
+  // 2) cost of one status read + one 12-byte data read
+  uint32_t t2 = micros();
+  for (int i = 0; i < 200; i++) {
+    imu.readRegister(&st, 0x1E);
+    imu.readRegisterRegion(b, 0x22, 12);
+  }
+  uint32_t pairUs = (micros() - t2) / 200;
   static const char line[] = "X,12345,1234567890,-1234,-1234,-1234,-1234,-1234,-1234\n";
   uint32_t t1 = micros();
   for (int i = 0; i < 100; i++) Serial.write((const uint8_t*)line, sizeof(line) - 1);
@@ -143,7 +146,7 @@ void bench() {
   Serial.print("BENCH,sensor_hz="); Serial.print(nBoth);
   Serial.print(",xl_hz="); Serial.print(nXl);
   Serial.print(",g_hz="); Serial.print(nG);
-  Serial.print(",i2c_us="); Serial.print(elapsed / (polls ? polls : 1));
+  Serial.print(",i2c_us="); Serial.print(pairUs);
   Serial.print(",serial_us="); Serial.print(serialUs);
   Serial.print(",line_bytes="); Serial.print((int)sizeof(line) - 1);
   Serial.print(",ctrl1="); Serial.print(c1);
@@ -157,7 +160,6 @@ void handleCommand(char* cmd) {
     Serial.println("READY");
   } else if (!strcmp(cmd, "START")) {
     seq = 0;
-    haveLast = false;
     streaming = true;
     Serial.println("OK,START");
   } else if (!strcmp(cmd, "STOP")) {
@@ -236,17 +238,16 @@ void loop() {
   pollSerial();
   if (!streaming) return;
 
-  // ONE I2C transaction per poll: OUTX_L_G (0x22) .. OUTZ_H_XL (0x2D) = 12 bytes: gyro X,Y,Z then accel X,Y,Z (low,high).
-  // A new sample is recognised by its bytes differing from the previous read (six noisy 16-bit values never repeat
-  // exactly). The STATUS flags are not used: if the read takes a good part of a sample period, a sample can arrive
-  // between reading the status and reading the data, and the flag would be missed for a sample we already consumed.
+  // Data-ready gating. The status read is its OWN short transaction, so the status and the data are read ~0.1 ms apart
+  // (a long combined burst lets a sample arrive between status and data). The ready flags stay set until the output
+  // registers are read, so waiting for BOTH accel and gyro gives exactly one row per sensor sample, even though the
+  // accel and gyro update at slightly different instants within a period.
+  uint8_t status = 0;
+  imu.readRegister(&status, 0x1E);       // STATUS_REG: bit0 = accel ready, bit1 = gyro ready
+  if ((status & 0x03) != 0x03) return;
   uint32_t t = micros();
-  static uint8_t last[12];
   uint8_t b[12];
-  imu.readRegisterRegion(b, 0x22, 12);
-  if (haveLast && memcmp(b, last, 12) == 0) return;   // sensor has not produced a new sample yet
-  memcpy(last, b, 12);
-  haveLast = true;
+  imu.readRegisterRegion(b, 0x22, 12);   // OUTX_L_G .. OUTZ_H_XL: gyro X,Y,Z then accel X,Y,Z (low,high)
   int16_t gx = (int16_t)(b[1] << 8 | b[0]);
   int16_t gy = (int16_t)(b[3] << 8 | b[2]);
   int16_t gz = (int16_t)(b[5] << 8 | b[4]);

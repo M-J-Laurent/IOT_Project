@@ -195,6 +195,9 @@ def report(rec: dict, cfg):
             print("  WARNING: hand lost often - keep it fully in view and well lit")
     if s["effective_rate_hz"] < 0.95 * cfg.rate_hz or s["seq_gaps"] > 0:
         print("  WARNING: samples were lost / rate is low - lower --rate or check USB")
+    if s["effective_rate_hz"] > 1.10 * cfg.rate_hz:
+        print(f"  WARNING: measured rate is {s['effective_rate_hz'] / cfg.rate_hz - 1:.0%} ABOVE the sensor setting - "
+              "rows are probably duplicated partial samples (a sensor's ODR is only accurate to a few percent)")
     if max(s["activity_ratio_accel"], s["activity_ratio_gyro"]) < 1.5 and rec["spec"].kind != "rest":
         print("  WARNING: barely any signal during the movement - sensor placement / sensitivity?")
 
@@ -368,19 +371,21 @@ def cmd_bench(args):
     set_xl, set_g = odr.get(r["ctrl1"] >> 4, 0), odr.get(r["ctrl2"] >> 4, 0)
     per_sample_us = r["i2c_us"] + r["serial_us"]
     print(f"\n  sensor rate registers : accel {set_xl} Hz, gyro {set_g} Hz   (CTRL1_XL={r['ctrl1']:#04x}, CTRL2_G={r['ctrl2']:#04x})")
-    print(f"  new samples per second : {r['sensor_hz']}   (ready flags seen: accel {r['xl_hz']}/s, gyro {r['g_hz']}/s - informational only)")
-    print(f"  one I2C read          : {r['i2c_us']} us")
+    print(f"  samples/s the loop gets: {r['sensor_hz']}   (accel and gyro both ready; should be ~{cfg.rate_hz})")
+    print(f"  status + data I2C reads: {r['i2c_us']} us")
     print(f"  sending one {r['line_bytes']}-byte line : {r['serial_us']} us  (a perfect {args.baud}-baud link needs ~{r['line_bytes'] * 10e6 / args.baud:.0f} us)")
     print(f"  => loop can do about  : {1e6 / per_sample_us:.0f} samples/s   (needs {cfg.rate_hz})")
     print("\nDiagnosis:")
     if set_xl != cfg.rate_hz or set_g != cfg.rate_hz:
         print(f"  * the sensor's rate registers do NOT say {cfg.rate_hz} Hz - the CFG register write did not take effect.")
     if r["sensor_hz"] < 0.9 * cfg.rate_hz:
-        why = ("the I2C bus is too slow to even poll fast enough (one read takes %d us vs a %d us sample period)"
-               % (r["i2c_us"], 1e6 / cfg.rate_hz)) if r["i2c_us"] > 0.5e6 / cfg.rate_hz else "the sensor is not producing that rate"
-        print(f"  * only {r['sensor_hz']} new samples/s were seen while polling I2C alone (no serial): {why}.")
+        print(f"  * only {r['sensor_hz']} samples/s with both ready flags while polling I2C alone (no serial output): the bus "
+              f"({r['i2c_us']} us per sample) or the sensor is the limit.")
+    if r["sensor_hz"] > 1.1 * cfg.rate_hz:
+        print(f"  * {r['sensor_hz']} samples/s is MORE than the {cfg.rate_hz} Hz the sensor is set to: the loop is counting one "
+              "sample more than once.")
     if r["i2c_us"] > 1000:
-        print(f"  * an I2C read takes {r['i2c_us']} us: the bus is still at ~100 kHz (400 kHz should give ~500 us for this read).")
+        print(f"  * status + data reads take {r['i2c_us']} us: the bus is probably still at ~100 kHz (400 kHz should give ~450 us).")
     if 1e6 / per_sample_us < 1.1 * cfg.rate_hz:
         slow = "serial output" if r["serial_us"] > r["i2c_us"] else "I2C"
         print(f"  * the loop is too slow for {cfg.rate_hz} Hz; the biggest cost is {slow}.")
