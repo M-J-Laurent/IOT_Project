@@ -230,6 +230,8 @@ FINGER_GEOM = {  # base point, direction in the XY plane, segment lengths
 MOUNTS = {
     "auto": None,
     "auto-facedown": None,
+    # metal side up, USB toward the wrist (measured from Gavin's arm-hanging calibration: fingers along board -X)
+    "usb-to-wrist": np.array([[0.0, -1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, -1.0]]),
     "flipped": np.diag([-1.0, 1.0, -1.0]),
     "normal": np.eye(3),
     "reversed": np.diag([-1.0, -1.0, 1.0]),
@@ -286,7 +288,10 @@ def cmd_live(a):
     one_way = float(g.ping_ms(20).min()) / 2000.0
     print(f"USB one-way ~{one_way * 1000:.1f} ms")
     tracker = make_tracker(g.fs, one_way)
-    src = fingerlib.SOURCES[a.fingers](g.fs)
+    if a.fingers == "trained":
+        src = fingerlib.ModelFingers(g.fs, "trained", mode=a.finger_mode, path=a.finger_model)
+    else:
+        src = fingerlib.SOURCES[a.fingers](g.fs)
     print(f"Fingers: {src.name}")
     logf = logger = None
     if a.log:
@@ -296,7 +301,7 @@ def cmd_live(a):
     feed = Feed(g, tracker, hist_s=max(0.5, src.window_s), on_block=getattr(src, "feed", None), log=logger,
                 spring_s=0.0 if a.free_position else a.spring)
     mirror = 1.0 if a.left else -1.0       # model's +X is the thumb side of a LEFT hand
-    mount = {"name": a.mount, "M": MOUNTS.get(a.mount) if MOUNTS.get(a.mount) is not None else MOUNTS["flipped"],
+    mount = {"name": a.mount, "M": MOUNTS.get(a.mount) if MOUNTS.get(a.mount) is not None else MOUNTS["usb-to-wrist"],
              "seen": None}
 
     def refresh_auto():
@@ -308,8 +313,8 @@ def cmd_live(a):
             M = auto_mount(w[:, :3].mean(0), mount["name"] == "auto-facedown")
             if M is not None:
                 mount["M"] = M
-            else:
-                print("auto mount: arm wasn't hanging down during calibration - press space with the arm at your side")
+            # else: hand was flat (e.g. resting on the table) - gravity can't tell the finger direction, so keep the
+            # current one (default: metal side up, USB toward the wrist)
 
     # ---- scene
     fig = plt.figure(figsize=(10, 8))
@@ -381,10 +386,12 @@ def cmd_live(a):
         palm.set_verts([(corners[f] @ RM.T + c) for f in faces])
         pos = src.positions(feed.window() if src.window_s else None, dt)
         moving = getattr(src, "on", False)
+        per_finger = getattr(src, "active", None)
         for j, (name, ln) in enumerate(zip(fingerlib.FINGERS, finger_lines)):
             pts = finger_points(name, pos[j], mirror) @ RM.T + c
             ln.set_data_3d(pts[:, 0], pts[:, 1], pts[:, 2])
-            ln.set_color("tab:red" if moving else "tab:blue")
+            lit = per_finger[j] if per_finger is not None else moving
+            ln.set_color("tab:red" if lit else "tab:blue")
         tr = s["trail"]
         if show_pos["on"] and tr is not None:
             trail_line.set_data_3d(tr[:, 0], tr[:, 1], tr[:, 2])
@@ -456,6 +463,10 @@ def main():
     sub.add_parser("protractor").set_defaults(fn=cmd_protractor)
     p = sub.add_parser("live")
     p.add_argument("--fingers", choices=list(fingerlib.SOURCES), default="keys")
+    p.add_argument("--finger-model", help="for --fingers trained: which app/models/*.joblib (default: newest)")
+    p.add_argument("--finger-mode", choices=["pulse", "integrate"], default="pulse",
+                   help="for --fingers trained: pulse = moving finger bends then relaxes (which finger); "
+                        "integrate = holds the curl amount (needs a model trained on webcam labels)")
     p.add_argument("--log", help="also save the raw samples to this CSV")
     p.add_argument("--left", action="store_true", help="draw a left hand")
     p.add_argument("--mount", choices=list(MOUNTS), default="auto", help="how the board sits on the hand (key m cycles)")

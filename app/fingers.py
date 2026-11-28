@@ -2,11 +2,13 @@
 
   keys    fake fingers you control from the keyboard, to test the 3D hand without a model
   detect  live version of the fingerMotion event detector (lab06 chain): says WHEN a finger moves, not which one
-  model   the trained finger model from testing/fingerMotion/live.py (see CONTRACT below)
+  model   the teammate's finger model from testing/fingerMotion/live.py (see CONTRACT below)
+  trained models trained on this machine with finger_record.py + train_fingers.py (app/finger_live.py)
 """
 from __future__ import annotations
 
 import math
+import time
 
 import numpy as np
 from scipy import signal
@@ -122,22 +124,43 @@ class DetectFingers:
 
 
 class ModelFingers:
-    """Calls the teammate's FingerPredictor (testing/fingerMotion/live.py) on the last 0.5 s of samples."""
-    name = "finger model (testing/fingerMotion/live.py)"
-    window_s = 0.5
+    """Calls a FingerPredictor on the latest samples: the teammate's (testing/fingerMotion/live.py, source 'model')
+    or the one trained on this machine by train_fingers.py (app/finger_live.py, source 'trained')."""
+    window_s = 1.0  # history kept for the model (it takes the last window_samples, default 0.5 s)
 
-    def __init__(self, fs: float):
+    def __init__(self, fs: float, which: str = "model", **kw):
         try:
-            from live import FingerPredictor  # testing/fingerMotion is on sys.path (glove.py)
+            if which == "trained":
+                from finger_live import FingerPredictor
+                self.name = "trained finger model (app/models)"
+            else:
+                from live import FingerPredictor  # testing/fingerMotion is on sys.path (glove.py)
+                self.name = "finger model (testing/fingerMotion/live.py)"
         except ImportError as e:
             raise SystemExit(f"Could not load the finger model ({e}).\n\n{CONTRACT}") from None
-        self.model = FingerPredictor(fs)
-        self.need = int(self.window_s * fs)
+        self.model = FingerPredictor(fs, **kw)
+        self.need = int(getattr(self.model, "window_samples", round(0.5 * fs)))
         self.pos = np.full(5, 0.5)
         self.err = ""
+        self.t_pred = 0.0
+
+    def reset(self):
+        if hasattr(self.model, "reset"):
+            self.model.reset()
+
+    @property
+    def on(self) -> bool:
+        return bool(getattr(self.model, "moving", False))
+
+    @property
+    def active(self):
+        """Per-finger 'moving' flags if the model reports them (used to colour each finger)."""
+        return getattr(self.model, "active", None)
 
     def positions(self, window, dt: float) -> np.ndarray:
-        if window is not None and len(window) >= self.need:
+        now = time.perf_counter()
+        if window is not None and len(window) >= self.need and now - self.t_pred >= 0.1:   # ~10 calls/s, not every frame
+            self.t_pred = now
             try:
                 self.pos = np.clip(np.asarray(self.model.predict(window[-self.need:]), float).reshape(5), 0, 1)
                 self.err = ""
@@ -146,7 +169,8 @@ class ModelFingers:
         return self.pos.copy()
 
     def status(self) -> str:
-        return self.err
+        return self.err or (self.model.status() if hasattr(self.model, "status") else "")
 
 
-SOURCES = {"keys": KeyFingers, "detect": DetectFingers, "model": ModelFingers}
+SOURCES = {"keys": KeyFingers, "detect": DetectFingers, "model": ModelFingers,
+           "trained": lambda fs: ModelFingers(fs, "trained")}

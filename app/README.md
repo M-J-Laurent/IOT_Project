@@ -48,6 +48,27 @@ python glovesense.py protractor
 Everything lands in `app/results/` (`results.md`, figures, `protractor.md`).
 `results.md` now says `CLIPPED` next to the gyro peak if the sensor maxed out.
 
+## Training your own finger model (on this machine)
+Uses the fingerMotion recorder and models unchanged; data goes to `app/finger_data/`, models to `app/models/` (both gitignored).
+```
+python finger_record.py session single --subject gavin --speeds med --reps 5   # each finger alone (15 takes)
+python finger_record.py session all    --subject gavin --speeds med --reps 5   # all fingers together (3 takes)
+python finger_record.py session hand   --subject gavin --reps 5                # still + hand-only moves (16 takes)
+python train_fingers.py --subject gavin                                        # scores + saves the model
+python glovesense.py live --fingers trained
+```
+Follow the beeps (high beep = start of a rep), always start and end with relaxed fingers. No webcam on a Mac
+(the recorder's camera code is Windows-only), so the labels come from the beeps.
+
+**Using the fingerMotion recordings instead** (e.g. on the PC that recorded them, webcam labels included):
+```
+python train_fingers.py --subject jay --data ../testing/fingerMotion/data
+python glovesense.py live --fingers trained                        # which finger moves
+python glovesense.py live --fingers trained --finger-mode integrate  # also hold how far it curled (try it if stage 3 scores beat "predict-0")
+```
+Only recordings made at 416/s are used (the live app's rate). The newest model in `app/models/` is used unless you pass
+`--finger-model models/fingers_jay.joblib`. The person wearing the glove should be the one whose data trained it.
+
 ## The finger model hookup (for the fingerMotion side)
 `--fingers model` loads `testing/fingerMotion/live.py`, which should contain:
 ```python
@@ -62,7 +83,8 @@ It is called about 10 times a second. Until it exists, use `live` (keyboard fing
 
 ## Notes
 - Wear the board flat on the back of the hand, metal side up, USB toward the wrist. The drawing lines itself up
-  automatically from the 2 s calibration with the arm hanging at your side (`--mount auto`). If you wore the board
+  automatically from the 2 s calibration with the arm hanging at your side (`--mount auto`); if the hand is flat
+  instead (e.g. resting on the table for the finger model) it assumes metal side up, USB toward the wrist. If you wore the board
   face-down, press `m` once (`auto-facedown`). Re-center (space) only with the arm hanging at your side.
 - Position comes from double-integrating the accelerometer, so it runs away within seconds (the slides' "5 cm in ~5 s").
   The live view therefore starts with orientation only (hand stays in the middle, turns with you). Press `t` to show
