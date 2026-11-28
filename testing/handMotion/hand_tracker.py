@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 hand_tracker.py - IMU hand tracking with a rest-pose origin (CSE157/EECS257)
-XIAO nRF52840 Sense (LSM6DS3TR-C 6-axis IMU) --USB serial--> Python
+XIAO MG24 Sense (LSM6DS3TR-C 6-axis IMU) --USB serial--> Python
 
   python hand_tracker.py ports                                  list serial ports
   python hand_tracker.py latency                                USB round-trip test
@@ -433,7 +433,9 @@ def write_results_md(out, M, S, lat, live):
               f"| gyro energy below | 90%: {M['cut_gyro'][0.9]:.1f} Hz, 95%: {M['cut_gyro'][0.95]:.1f} Hz, 99%: {M['cut_gyro'][0.99]:.1f} Hz |",
               f"| accel energy below | 90%: {M['cut_accel'][0.9]:.1f} Hz, 95%: {M['cut_accel'][0.95]:.1f} Hz, 99%: {M['cut_accel'][0.99]:.1f} Hz |",
               f"| oversampling vs 99% band | {fs / 2 / max(M['cut_gyro'][0.99], 0.1):.1f}x above Nyquist need |",
-              f"| peak angular rate / accel | {M['peak_dps']:.0f} deg/s (range +/-500) / {M['peak_g']:.2f} g (range +/-4) |",
+              f"| peak angular rate / accel | {M['peak_dps']:.0f} deg/s (range +/-{M['gyro_range']}"
+              f"{', CLIPPED - sensor maxed out, raise the gyro range' if M['peak_dps'] >= 0.99 * 1.1468 * M['gyro_range'] else ''})"
+              f" / {M['peak_g']:.2f} g (range +/-4) |",
               f"| STFT window | {M['win']} samples = {M['win'] / fs:.2f} s Hann, hop {M['hop']} = {M['hop'] / fs:.2f} s |",
               f"| time-frequency resolution | df = {fs / M['win']:.2f} Hz, dt = {M['hop'] / fs:.2f} s (window {M['win'] / fs:.2f} s) |",
               ""]
@@ -482,6 +484,7 @@ def cmd_analyze(a):
     if a.motion:
         print(f"Analyzing motion: {a.motion}")
         M = analyze_motion(a.motion, a.out, a.win, a.hop, plt)
+        M["gyro_range"] = a.gyro_range
         print(f"  fs {M['fs']:.1f} Hz | dominant {M['f_dom']:.2f} Hz | 95% gyro energy < {M['cut_gyro'][0.95]:.1f} Hz")
     if a.still:
         print(f"Analyzing drift: {a.still}")
@@ -563,7 +566,7 @@ class Tracker:
             gmag = math.sqrt(g[0] ** 2 + g[1] ** 2 + g[2] ** 2)
             amag = math.sqrt(ax * ax + ay * ay + az * az)
             self.still_count = self.still_count + 1 if (gmag < 10.0 and abs(amag - self.g_ref) < 0.05) else 0
-            self.stationary = self.still_count >= 10            # 100 ms of stillness -> zero-velocity update
+            self.stationary = self.still_count >= max(1, round(0.1 * self.fs))   # 100 ms of stillness -> zero-velocity update
             if self.stationary:
                 self.v[:] = 0
             else:
@@ -766,6 +769,7 @@ def main():
     p.add_argument("--win", type=int, default=128, help="STFT window in samples (128 = 1.28 s at 100 Hz)")
     p.add_argument("--hop", type=int, default=32, help="STFT hop in samples")
     p.add_argument("--calib", type=float, default=5.0, help="seconds at start of still.csv used for bias")
+    p.add_argument("--gyro-range", type=int, default=1000, help="gyro range (deg/s) the motion file was recorded with")
     p.set_defaults(fn=cmd_analyze)
     p = sub.add_parser("live")
     p.add_argument("--log", help="also save the raw samples to this CSV")

@@ -1,10 +1,10 @@
 # XIAO hand tracker - tonight's run sheet
 
-Board: **XIAO nRF52840 Sense** (has the LSM6DS3 6-axis IMU). The XIAO ESP32S3 Sense has a camera + mic but **no IMU**, so this needs the nRF52840 one.
+Board: **XIAO MG24 Sense** (has the LSM6DS3TR-C 6-axis IMU), the same board as fingerMotion.
 
 ## 1. Flash the XIAO (Arduino IDE, ~5 min)
-1. File > Preferences > Additional Boards Manager URLs: `https://files.seeedstudio.com/arduino/package_seeeduino_boards_index.json`
-2. Boards Manager: install **Seeed nRF52 mbed-enabled Boards**, select **Seeed XIAO BLE Sense - nRF52840**.
+1. File > Preferences > Additional Boards Manager URLs: `https://siliconlabs.github.io/arduino/package_arduinosilabs_index.json`
+2. Boards Manager: install **Silicon Labs**, select **Seeed Studio XIAO MG24 (Sense)**.
 3. Library Manager: install **Seeed Arduino LSM6DS3**.
 4. Open `imu_stream/imu_stream.ino`, upload. Serial Monitor should show lines like `D,512,5120345,12,-8,1004,35,-22,41`.
 5. **Close the Serial Monitor** (the Python script needs the port).

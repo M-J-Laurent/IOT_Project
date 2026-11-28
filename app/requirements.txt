@@ -1,0 +1,7 @@
+pyserial
+numpy
+scipy
+matplotlib
+# for the finger model (testing/fingerMotion):
+pandas
+scikit-learn

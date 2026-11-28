@@ -1,0 +1,152 @@
+"""Where the 5 finger positions in the live view come from (0 = curled, 0.5 = rest, 1 = open).
+
+  keys    fake fingers you control from the keyboard, to test the 3D hand without a model
+  detect  live version of the fingerMotion event detector (lab06 chain): says WHEN a finger moves, not which one
+  model   the trained finger model from testing/fingerMotion/live.py (see CONTRACT below)
+"""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+from scipy import signal
+
+FINGERS = ("thumb", "index", "middle", "ring", "pinky")
+
+CONTRACT = """\
+The 'model' source needs testing/fingerMotion/live.py with:
+
+    class FingerPredictor:
+        def __init__(self, fs: float):
+            ...  # load the saved model file here
+        def predict(self, window):
+            ...  # window: numpy array (N, 6) = the last 0.5 s of samples,
+                 #   columns aX aY aZ (g) and gX gY gZ (deg/s), at fs Hz
+            return [thumb, index, middle, ring, pinky]   # each 0 (curled) .. 0.5 (rest) .. 1 (open)
+
+The app calls predict() about 10 times a second."""
+
+
+class KeyFingers:
+    """1-5 toggle a finger between rest and curled, o = all open, f = fist, r = all rest."""
+    name = "fake fingers (keys 1-5, o, f, r)"
+    window_s = 0.0
+
+    def __init__(self, fs: float):
+        self.target = np.full(5, 0.5)
+        self.pos = np.full(5, 0.5)
+
+    def key(self, k: str):
+        if k in "12345" and len(k) == 1:
+            j = int(k) - 1
+            self.target[j] = 0.0 if self.target[j] > 0.25 else 0.5
+        elif k == "o":
+            self.target[:] = 1.0
+        elif k == "f":
+            self.target[:] = 0.0
+        elif k == "r":
+            self.target[:] = 0.5
+
+    def positions(self, window, dt: float) -> np.ndarray:
+        step = 3.0 * dt  # full curl in about a third of a second
+        self.pos += np.clip(self.target - self.pos, -step, step)
+        return self.pos.copy()
+
+    def status(self) -> str:
+        return ""
+
+
+class DetectFingers:
+    """Streaming copy of testing/fingerMotion/dsp.run_detector with its default settings: 3-sample median ->
+    2-20 Hz Butterworth band-pass -> EMA energy (50 ms) -> start above 8x / stop below 3x the still baseline,
+    accel and gyro fused by max. The baseline is learned while the hand is still (start-up / re-center).
+    Hand motion also excites this band, so it is only meaningful while the hand itself is fairly still."""
+    name = "finger-motion detector (when, not which)"
+    window_s = 0.0
+
+    def __init__(self, fs: float, band=(2.0, 20.0), tau_s=0.05, hi=8.0, lo=3.0, on_s=0.03, off_s=0.10):
+        self.fs = fs
+        self.sos = signal.butter(2, [band[0], min(band[1], 0.45 * fs)], "bandpass", fs=fs, output="sos")
+        self.a = 1 - math.exp(-1 / (fs * tau_s))
+        self.hi, self.lo = hi, lo
+        self.on_n, self.off_n = max(1, round(on_s * fs)), max(1, round(off_s * fs))
+        self.reset()
+
+    def reset(self):
+        """Forget the baseline: call while the hand is still (it settles for 1 s, then learns for 1.5 s)."""
+        self.zi = np.zeros((2, self.sos.shape[0], 2, 3))
+        self.hist = np.zeros((2, 2, 3))
+        self.e = np.zeros(2)
+        self.base = None
+        self.calib = []
+        self.n = 0
+        self.on, self.up, self.down = False, 0, 0
+        self.ratio = 0.0
+
+    def feed(self, block: np.ndarray):
+        """block: (N, 6) new samples, accel g + gyro deg/s."""
+        if len(block) == 0:
+            return
+        energies = []
+        for k, x in enumerate((block[:, :3], block[:, 3:])):
+            xx = np.vstack([self.hist[k], x])
+            self.hist[k] = xx[-2:]
+            med = np.median(np.stack([xx[2:], xx[1:-1], xx[:-2]]), axis=0)        # causal 3-sample median
+            y, self.zi[k] = signal.sosfilt(self.sos, med, axis=0, zi=self.zi[k])
+            e, zf = signal.lfilter([self.a], [1, self.a - 1], (y ** 2).sum(axis=1), zi=[(1 - self.a) * self.e[k]])
+            self.e[k] = e[-1]
+            energies.append(e)
+        e = np.stack(energies, axis=1)                                              # (N, 2)
+        start = self.n
+        self.n += len(block)
+        if self.base is None:
+            settle, learn = int(1.0 * self.fs), int(2.5 * self.fs)
+            idx = np.arange(start, self.n)
+            self.calib.extend(e[(idx >= settle) & (idx < learn)])
+            if self.n >= learn and self.calib:
+                self.base = np.maximum(np.mean(self.calib, axis=0), 1e-30)
+            return
+        for r in (e / self.base).max(axis=1):
+            self.up = self.up + 1 if r > self.hi else 0
+            self.down = self.down + 1 if r < self.lo else 0
+            self.on = (self.up >= self.on_n) if not self.on else (self.down < self.off_n)
+            self.ratio = float(r)
+
+    def positions(self, window, dt: float) -> np.ndarray:
+        return np.full(5, 0.5)
+
+    def status(self) -> str:
+        if self.base is None:
+            return "detector: learning still baseline - keep the hand still..."
+        return (">>> FINGER MOTION DETECTED <<<" if self.on else "detector: no finger motion") + f"   (energy {self.ratio:5.1f}x still)"
+
+
+class ModelFingers:
+    """Calls the teammate's FingerPredictor (testing/fingerMotion/live.py) on the last 0.5 s of samples."""
+    name = "finger model (testing/fingerMotion/live.py)"
+    window_s = 0.5
+
+    def __init__(self, fs: float):
+        try:
+            from live import FingerPredictor  # testing/fingerMotion is on sys.path (glove.py)
+        except ImportError as e:
+            raise SystemExit(f"Could not load the finger model ({e}).\n\n{CONTRACT}") from None
+        self.model = FingerPredictor(fs)
+        self.need = int(self.window_s * fs)
+        self.pos = np.full(5, 0.5)
+        self.err = ""
+
+    def positions(self, window, dt: float) -> np.ndarray:
+        if window is not None and len(window) >= self.need:
+            try:
+                self.pos = np.clip(np.asarray(self.model.predict(window[-self.need:]), float).reshape(5), 0, 1)
+                self.err = ""
+            except Exception as e:  # keep the demo alive, show the problem on screen
+                self.err = f"model error: {e}"
+        return self.pos.copy()
+
+    def status(self) -> str:
+        return self.err
+
+
+SOURCES = {"keys": KeyFingers, "detect": DetectFingers, "model": ModelFingers}

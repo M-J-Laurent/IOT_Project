@@ -1,8 +1,8 @@
-// imu_stream.ino — XIAO nRF52840 Sense IMU streamer for the hand-tracking project
+// imu_stream.ino — XIAO MG24 Sense IMU streamer for the hand-tracking project
 //
-// Board package : "Seeed nRF52 mbed-enabled Boards"  (Boards Manager)
-//   Board        : "Seeed XIAO BLE Sense - nRF52840"
-//   Boards Manager URL: https://files.seeedstudio.com/arduino/package_seeeduino_boards_index.json
+// Board package : "Silicon Labs"  (Boards Manager)
+//   Board        : "Seeed Studio XIAO MG24 (Sense)"
+//   Boards Manager URL: https://siliconlabs.github.io/arduino/package_arduinosilabs_index.json
 // Library       : "Seeed Arduino LSM6DS3"  (Library Manager)
 //
 // Output (one line per sample, 100 Hz):
@@ -34,7 +34,7 @@ void setup() {
   imu.settings.accelRange      = 4;     // ±4 g   (hand motion rarely exceeds 3 g)
   imu.settings.accelSampleRate = 104;   // sensor ODR just above our 100 Hz read rate
   imu.settings.accelBandWidth  = 50;    // anti-alias filter below Nyquist (50 Hz)
-  imu.settings.gyroRange       = 500;   // ±500 dps (fast wrist flicks ~300-400 dps)
+  imu.settings.gyroRange       = 1000;  // ±1000 dps (±500 clipped: fast wrist flicks hit the 573 dps ceiling)
   imu.settings.gyroSampleRate  = 104;
 
   if (imu.begin() != 0) {
