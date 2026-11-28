@@ -36,6 +36,33 @@ glove.py ──► hand tracker (testing/handMotion/hand_tracker.py)  → hand a
 Add `--port fake` to any command to try it without the board. Use `--port /dev/cu.usbmodemXXXX` (Mac) or `--port COM5` (Windows) if auto-detect fails.
 Use `live --left` for a left hand.
 
+## Table mode: tracking where the hand goes
+```
+python glovesense.py live --table     # hand flat on a table, still 2 s (that spot = home), then slide it around
+python glovesense.py ruler            # accuracy: slide 10 / 20 / 30 cm along a ruler -> results/ruler.md
+```
+Move in short pieces: slide, stop for about half a second, slide again. Each move is drift-corrected when you stop
+(the velocity must be zero then, so whatever is left is error and gets removed), so the hand jumps to its corrected
+spot at every stop. One long move without stopping still drifts. Put the hand back on home and press space to reset.
+How it works: `app/table.py`.
+
+**Workspace points** (mark spots with tape, or use the corners of a sheet of paper / a box):
+```
+python glovesense.py live --points                     # 4 corners on the table
+python glovesense.py live --points --size 27.9x21.6    # ... letter paper: side 1-2 = 27.9 cm, side 2-3 = 21.6 cm
+python glovesense.py live --points 8 --size 30x20x15   # 3D box: 1-4 on the table, then lift up from 1 = height
+```
+Hold still on point 1 until it says SETUP, then press Enter on every point in order (1 -> 2 -> 3 -> 4 around the box).
+For a box (`--points 8`) the 5th Enter is a lift straight up from point 1: that sets the height and the top 4 corners
+fill in (free-floating corners in mid-air drift too much to measure one by one). Points appear as you set them, edges get drawn between them, a dotted
+line runs from the last point to your hand, and the finished box turns green. For the top points of a 3D box, rest
+the hand on something (a shoebox, books) so the stops are clean.
+Pressing Enter also counts as "I'm stopped here" (hold still about a second first). `c` clears the points to start
+over; the view grows to fit the box (up to 1 m). A single move longer than 1 m is thrown away as drift.
+Afterwards: stopping within ~6 cm of a point snaps exactly onto it (all built-up error gone), `n` snaps to the
+nearest point when you know you're on one, and the hand can't leave the box. With `--size` it also learns the scale
+(e.g. "I measure 24 cm but it's 27.9") and lines the box up with the grid.
+
 ## Re-measuring the numbers for the slides
 ```
 python glovesense.py record -o still.csv -s 120     # board flat on the table, don't touch the table
@@ -82,10 +109,9 @@ class FingerPredictor:
 It is called about 10 times a second. Until it exists, use `live` (keyboard fingers) or `live --fingers detect`.
 
 ## Notes
-- Wear the board flat on the back of the hand, metal side up, USB toward the wrist. The drawing lines itself up
-  automatically from the 2 s calibration with the arm hanging at your side (`--mount auto`); if the hand is flat
-  instead (e.g. resting on the table for the finger model) it assumes metal side up, USB toward the wrist. If you wore the board
-  face-down, press `m` once (`auto-facedown`). Re-center (space) only with the arm hanging at your side.
+- Wear the board on the back of the hand with the USB toward the wrist, metal side up OR down - the drawing works out
+  which from the 2 s still start (`--mount auto`): hand flat (e.g. palm down on the table) tells which side faces up,
+  arm hanging at your side tells which way the fingers point. If it's still drawn wrong, press `m` to cycle.
 - Position comes from double-integrating the accelerometer, so it runs away within seconds (the slides' "5 cm in ~5 s").
   The live view therefore starts with orientation only (hand stays in the middle, turns with you). Press `t` to show
   position: it shows movements and then eases back to the middle (`--spring 1.0` s). `--free-position` shows the raw drift.
