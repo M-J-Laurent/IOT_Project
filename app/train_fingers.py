@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""Train the fingerMotion 3-stage models on the data in app/finger_data/ and save them for the live app.
+
+  python train_fingers.py --subject gavin
+  python train_fingers.py --subject jay --data ../testing/fingerMotion/data     # train on the fingerMotion recordings
+
+1. scores them first with the fingerMotion scoring code (analyze.py baseline, unchanged), so you see how good they are
+2. trains the same models on all the data and saves them to app/models/fingers_<subject>.joblib
+Then:  python glovesense.py live --fingers trained
+"""
+from __future__ import annotations
+
+import argparse
+import time
+import warnings
+from pathlib import Path
+
+import numpy as np
+
+import glove  # noqa: F401  (puts testing/fingerMotion on the import path)
+import analyze  # testing/fingerMotion/analyze.py
+from dataio import load_all
+from features import build_dataset
+
+HERE = Path(__file__).resolve().parent
+DATA = HERE / "finger_data"
+MODELS = HERE / "models"
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--subject", required=True)
+    ap.add_argument("--tags", help="comma list (default: all)")
+    ap.add_argument("--data", default=str(DATA), help="recordings folder (default: app/finger_data)")
+    ap.add_argument("--rate", type=int, default=416,
+                    help="only use recordings made at this sensor rate (the live app runs at 416); features depend on it")
+    ap.add_argument("--win", type=float, default=0.5)
+    ap.add_argument("--hop", type=float, default=0.1)
+    ap.add_argument("--rich", action=argparse.BooleanOptionalAction, default=True,
+                    help="signed/orientation features (fingerMotion default). --no-rich = band powers only, "
+                         "less thrown off by turning the hand, usually less accurate")
+    ap.add_argument("--no-score", action="store_true", help="skip the cross-validated scores")
+    a = ap.parse_args()
+    warnings.filterwarnings("ignore")
+
+    tags = a.tags.split(",") if a.tags else None
+    data = Path(a.data).resolve()
+    every = load_all(data, [a.subject], tags)
+    recs = [r for r in every if r.rate_hz == a.rate]
+    if len(recs) < len(every):
+        print(f"Using {len(recs)} of {len(every)} recordings (the others were made at a different rate than {a.rate}).")
+    if not recs:
+        raise SystemExit(f"No {a.rate}-per-second recordings for '{a.subject}' in {data}. "
+                         "Record some with finger_record.py first (or pass --rate).")
+    if not any(r.kind in ("finger", "finger+hand") for r in recs):
+        raise SystemExit("No finger recordings yet (run: python finger_record.py session single ...).")
+
+    if not a.no_score:
+        print("=" * 30, "scores (out-of-fold, fingerMotion's analyze.py)", "=" * 30)
+        analyze.DATA = data
+        analyze.load_all = lambda *args, **kw: [r for r in load_all(*args, **kw) if r.rate_hz == a.rate]
+        analyze.cmd_baseline(argparse.Namespace(subject=a.subject, tags=a.tags, cv="recording", labels="cam",
+                                                prior=False, rich=a.rich, win=a.win, hop=a.hop, lag=0.15))
+        print("=" * 90)
+
+    print("\nTraining on everything...")
+    ds = build_dataset(recs, a.win, a.hop, "cam", 0.15, rich=a.rich)
+    clf1 = analyze._make_clf().fit(ds.X, ds.y1) if len(np.unique(ds.y1)) > 1 else None
+    fin = ds.y1 == 1
+    clf2, reg3 = [], []
+    for j in range(5):
+        y = ds.A[fin, j]
+        clf2.append(analyze._make_clf().fit(ds.X[fin], y) if len(np.unique(y)) > 1 else None)
+        act = ds.A[:, j] == 1
+        reg3.append(analyze._make_reg().fit(ds.X[act], ds.D[act, j]) if act.sum() > 10 else None)
+    if clf1 is None:
+        raise SystemExit("Need both still and finger windows to train (record 'session single' and 'session hand').")
+    fs = float(np.mean([r.fs for r in recs]))
+    model = dict(fs=fs, win=a.win, hop=a.hop, rich=a.rich, clf1=clf1, clf2=clf2, reg3=reg3, n_features=ds.X.shape[1],
+                 subject=a.subject, n_recordings=len(recs), n_windows=len(ds.X), trained=time.strftime("%Y-%m-%d %H:%M"))
+    import joblib
+    MODELS.mkdir(exist_ok=True)
+    out = MODELS / f"fingers_{a.subject}.joblib"
+    joblib.dump(model, out)
+    missing = [f for f, c in zip(analyze.FINGERS, clf2) if c is None]
+    print(f"Saved {out.name}: {len(recs)} recordings, {len(ds.X)} windows, measured {fs:.0f} samples/s"
+          + (f". No 'which finger' model for: {', '.join(missing)} (record more of those)" if missing else ""))
+    print("Now run:  python glovesense.py live --fingers trained")
+
+
+if __name__ == "__main__":
+    main()

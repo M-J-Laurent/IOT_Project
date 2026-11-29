@@ -1,0 +1,118 @@
+# GloveSense app: hand + fingers from one board
+
+One XIAO MG24 Sense on the back of the hand, running the **fingerMotion firmware**.
+This folder only *uses* the code in `testing/` and doesn't change it:
+
+```
+board (fingerMotion firmware, 416 samples/s, gyro ±1000 deg/s)
+   │ USB
+glove.py ──► hand tracker (testing/handMotion/hand_tracker.py)  → hand angle + position
+         └─► finger source (fingers.py)                          → 5 finger values, 0 curled .. 1 open
+                       │
+               glovesense.py live → 3D hand on screen
+```
+
+## Setup (once)
+1. Arduino IDE: open `testing/fingerMotion/firmware/imu_stream/imu_stream.ino`, board **XIAO MG24 (Sense)**, upload. Close the Serial Monitor.
+2. Terminal, from the repo folder:
+   ```
+   cd app
+   python3 -m venv .venv
+   source .venv/bin/activate          # Windows: .venv\Scripts\activate
+   pip install -r requirements.txt
+   ```
+
+## Commands (run inside `app/`)
+| command | what it does |
+|---|---|
+| `python glovesense.py check` | is the board talking? should end with `RESULT: OK` (board lying still) |
+| `python glovesense.py live` | 3D hand. Hold still 2 s at your side first. Keys: space re-center, 1-5 curl a finger, o open, f fist, r rest, q quit |
+| `python glovesense.py live --fingers detect` | fingers turn red when the finger-motion detector fires (keep the hand itself still) |
+| `python glovesense.py live --fingers model` | fingers driven by the trained model (needs `testing/fingerMotion/live.py`, see below) |
+| `python glovesense.py latency` | USB round trip -> `results/latency.json` |
+| `python glovesense.py record -o still.csv -s 120` | raw samples (104/s) for the hand tracker's analysis |
+| `python glovesense.py protractor` | guided 0 / 45 / 90 / 0 deg test -> `results/protractor.md` |
+
+Add `--port fake` to any command to try it without the board. Use `--port /dev/cu.usbmodemXXXX` (Mac) or `--port COM5` (Windows) if auto-detect fails.
+Use `live --left` for a left hand.
+
+## Table mode: tracking where the hand goes
+```
+python glovesense.py live --table     # hand flat on a table, still 2 s (that spot = home), then slide it around
+python glovesense.py ruler            # accuracy: slide 10 / 20 / 30 cm along a ruler -> results/ruler.md
+```
+Move in short pieces: slide, stop for about half a second, slide again. Each move is drift-corrected when you stop
+(the velocity must be zero then, so whatever is left is error and gets removed), so the hand jumps to its corrected
+spot at every stop. One long move without stopping still drifts. Put the hand back on home and press space to reset.
+How it works: `app/table.py`.
+
+**Workspace points** (mark spots with tape, or use the corners of a sheet of paper / a box):
+```
+python glovesense.py live --points                     # 4 corners on the table
+python glovesense.py live --points --size 27.9x21.6    # ... letter paper: side 1-2 = 27.9 cm, side 2-3 = 21.6 cm
+python glovesense.py live --points 8 --size 30x20x15   # 3D box: 1-4 on the table, then lift up from 1 = height
+```
+Hold still on point 1 until it says SETUP, then press Enter on every point in order (1 -> 2 -> 3 -> 4 around the box).
+For a box (`--points 8`) the 5th Enter is a lift straight up from point 1: that sets the height and the top 4 corners
+fill in (free-floating corners in mid-air drift too much to measure one by one). Points appear as you set them, edges get drawn between them, a dotted
+line runs from the last point to your hand, and the finished box turns green. For the top points of a 3D box, rest
+the hand on something (a shoebox, books) so the stops are clean.
+Pressing Enter also counts as "I'm stopped here" (hold still about a second first). `c` clears the points to start
+over; the view grows to fit the box (up to 1 m). A single move longer than 1 m is thrown away as drift.
+Afterwards: stopping within ~6 cm of a point snaps exactly onto it (all built-up error gone), `n` snaps to the
+nearest point when you know you're on one, and the hand can't leave the box. With `--size` it also learns the scale
+(e.g. "I measure 24 cm but it's 27.9") and lines the box up with the grid.
+
+## Re-measuring the numbers for the slides
+```
+python glovesense.py record -o still.csv -s 120     # board flat on the table, don't touch the table
+python glovesense.py record -o motion.csv -s 30     # arm at side 5 s -> move a lot (fast flicks too) -> rest 5 s
+python glovesense.py latency
+python glovesense.py live                           # use it ~1 min, then close the window (saves the live latency)
+python ../testing/handMotion/hand_tracker.py analyze --still still.csv --motion motion.csv
+python glovesense.py protractor
+```
+Everything lands in `app/results/` (`results.md`, figures, `protractor.md`).
+`results.md` now says `CLIPPED` next to the gyro peak if the sensor maxed out.
+
+## Training your own finger model (on this machine)
+Uses the fingerMotion recorder and models unchanged; data goes to `app/finger_data/`, models to `app/models/` (both gitignored).
+```
+python finger_record.py session single --subject gavin --speeds med --reps 5   # each finger alone (15 takes)
+python finger_record.py session all    --subject gavin --speeds med --reps 5   # all fingers together (3 takes)
+python finger_record.py session hand   --subject gavin --reps 5                # still + hand-only moves (16 takes)
+python train_fingers.py --subject gavin                                        # scores + saves the model
+python glovesense.py live --fingers trained
+```
+Follow the beeps (high beep = start of a rep), always start and end with relaxed fingers. No webcam on a Mac
+(the recorder's camera code is Windows-only), so the labels come from the beeps.
+
+**Using the fingerMotion recordings instead** (e.g. on the PC that recorded them, webcam labels included):
+```
+python train_fingers.py --subject jay --data ../testing/fingerMotion/data
+python glovesense.py live --fingers trained                        # which finger moves
+python glovesense.py live --fingers trained --finger-mode integrate  # also hold how far it curled (try it if stage 3 scores beat "predict-0")
+```
+Only recordings made at 416/s are used (the live app's rate). The newest model in `app/models/` is used unless you pass
+`--finger-model models/fingers_jay.joblib`. The person wearing the glove should be the one whose data trained it.
+
+## The finger model hookup (for the fingerMotion side)
+`--fingers model` loads `testing/fingerMotion/live.py`, which should contain:
+```python
+class FingerPredictor:
+    def __init__(self, fs: float):
+        ...  # load the saved model file here
+    def predict(self, window):
+        ...  # window: numpy array (N, 6) = last 0.5 s of samples: aX aY aZ (g), gX gY gZ (deg/s), at fs Hz
+        return [thumb, index, middle, ring, pinky]   # each 0 (curled) .. 0.5 (rest) .. 1 (open)
+```
+It is called about 10 times a second. Until it exists, use `live` (keyboard fingers) or `live --fingers detect`.
+
+## Notes
+- Wear the board on the back of the hand with the USB toward the wrist, metal side up OR down - the drawing works out
+  which from the 2 s still start (`--mount auto`): hand flat (e.g. palm down on the table) tells which side faces up,
+  arm hanging at your side tells which way the fingers point. If it's still drawn wrong, press `m` to cycle.
+- Position comes from double-integrating the accelerometer, so it runs away within seconds (the slides' "5 cm in ~5 s").
+  The live view therefore starts with orientation only (hand stays in the middle, turns with you). Press `t` to show
+  position: it shows movements and then eases back to the middle (`--spring 1.0` s). `--free-position` shows the raw drift.
+- If `check` reports lost samples, lower the rate: `python glovesense.py --rate 208 live`.

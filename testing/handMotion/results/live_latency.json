@@ -1,0 +1,7 @@
+{
+  "sample_to_frame_median_ms": 71.54377177357674,
+  "sample_to_frame_p95_ms": 82.76752009987831,
+  "one_way_usb_ms": 2.9861037619411945,
+  "frames": 1161,
+  "simulated": false
+}
