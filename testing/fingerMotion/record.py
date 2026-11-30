@@ -167,6 +167,7 @@ def add_camera(rec: dict, cam_log, tm: float, calib: dict, rel: np.ndarray):
     stats = {"frames": len(ct), "valid_fraction": round(float(valid.mean()), 3),
              "fps": round((len(ct) - 1) / (ct[-1] - ct[0]), 1) if len(ct) > 1 else 0}
     rec["stats"]["cam"] = stats
+    rec["cam_calib"] = calib
     if valid.sum() < 10:
         print("  WARNING: hand was (almost) never detected by the camera - no camera labels for this take")
         return
@@ -238,6 +239,7 @@ def save(rec: dict, cfg) -> Path:
         "move_start_t_s": rec["t_move0"],
         "move_duration_s": rec["tl"].duration,
         "stats": rec["stats"],
+        "cam_calib": rec.get("cam_calib"),  # the calibration these camera labels were made with
         "recorded_at": datetime.datetime.now().isoformat(timespec="seconds"),
     }
     path.with_suffix(".json").write_text(json.dumps(meta, indent=2))

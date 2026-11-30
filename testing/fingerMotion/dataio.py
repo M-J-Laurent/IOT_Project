@@ -73,7 +73,10 @@ class Recording:
             return None
         plain = self.df[[f"cam_{f}" for f in FINGERS]].to_numpy(float)
         raw_path = sidecar(self.path, ".cam.csv")
-        calib = camlib.load_calib(self.subject, self.path.parents[2])
+        # calibrations differ between sessions (a re-run camcalib overwrites the subject's file), so use, in order: the
+        # one stored in this take, the session folder's copy, then the subject's latest (old recordings only)
+        calib = (self.meta.get("cam_calib") or camlib.load_calib(self.path.parent.name, self.path.parents[1])
+                 or camlib.load_calib(self.subject, self.path.parents[2]))
         if not anchor or not raw_path.exists() or calib is None:
             return plain
         c = pd.read_csv(raw_path)

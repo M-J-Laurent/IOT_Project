@@ -22,7 +22,7 @@ Settings (subject, camera, rate, baud) live in `scripts\config.cmd`. Run them fr
 | `2_calibrate_camera.cmd` | camera calibration, then a 45 s live check |
 | `3_record.cmd <protocol> [tag]` | one guided session (`single`, `all`, `combos`, `hand`, `gesture`, `calib`); resumable |
 | `4_record_core.cmd [tag]` | `single` + `all` + `hand` in a row. Run again with a new tag after re-mounting the board. |
-| `5_analyze.cmd [tags]` | spectra, detector (+sweep), camera anchoring, baseline models (by recording, then by tag) |
+| `5_analyze.cmd [tags]` | spectra, detector (+settings search, a few minutes), camera anchoring, baseline models (by recording, then by tag). Tags: `main,day2` |
 
 ## Recording
 ```powershell
@@ -68,7 +68,7 @@ The gyro default is now ±1000 deg/s (same as the app; ±500 clipped on fast wri
 ```powershell
 python analyze.py spectra                      # where is the energy? SNR per band/finger, suggested ODR -> figs/spectra_<rate>Hz.png
 python analyze.py detect --plot 3              # lab06-style event detector, scored against camera-observed motion
-python analyze.py detect --sweep               # grid-search filter band + thresholds
+python analyze.py detect --sweep               # Bayesian search of the settings: best recall with false alarm <= 5%
 python analyze.py anchor                       # camera rest-baseline fix (raw vs per-take anchored)
 python analyze.py baseline --cv recording      # stage 1/2/3 baseline models (window band-power features + gradient boosting)
 python analyze.py baseline --cv tag --prior    # honest split by session; --prior feeds stage 3 the previous position
@@ -76,6 +76,8 @@ python analyze.py baseline --cv tag --prior    # honest split by session; --prio
 Add `--subject jay --tags main,day2` to any of them to select data. Modules: `dataio.py` (loading, camera anchoring, camera-motion truth),
 `dsp.py` (causal filters, detector, scoring), `features.py` (windows, features, labels), `analyze.py` (CLI).
 - **Ground truth:** when a take has camera data, "when/which finger moved" comes from the camera (people lag and drift from the beeps by up to ~1 s); the metronome is used only without a camera or for hand/gesture sets.
+- **Detector scoring:** recall and false alarm come from finger takes (plus the still take). Takes with hand motion and fingers, hand-only takes and gestures are reported in their own columns. The `--sweep` search maximises recall under a false-alarm limit (`--fa-limit`), and with two or more sessions also scores each result on a session it did not search.
+- **Camera calibration is per session:** each take stores the calibration it was labelled with (older sessions: `cam_calib.json` in the session folder).
 - **Camera anchoring:** each take's camera positions are shifted so its initial still period reads the calibrated rest pose (raw error vs 0.5 averaged 0.18, anchored 0.012 on the first 15 takes).
 - **Features** are normalised against each take's own still baseline (cheapest calibration tier). The first 1 s of every take is ignored (hand settling after pressing Enter).
 - Cross-validation is grouped (`--cv recording|tag|subject`); never trust a random split of windows - neighbouring windows are near-duplicates.

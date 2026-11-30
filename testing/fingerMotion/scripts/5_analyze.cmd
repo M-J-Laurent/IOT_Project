@@ -5,7 +5,16 @@ rem   5_analyze.cmd main,day2       only those tags (comma separated, no spaces)
 rem Output: tables in the terminal, figures in figs\ . The last two baseline runs need 2+ tags (sessions).
 call "%~dp0config.cmd"
 cd /d "%ROOT%"
+rem a comma separates batch arguments, so "main,day2" arrives as two of them: join them all back together
 set TAGS=%~1
+if "%~1"=="" goto tags_done
+shift
+:more_tags
+if "%~1"=="" goto tags_done
+set TAGS=%TAGS%,%~1
+shift
+goto more_tags
+:tags_done
 set TAGARG=
 if not "%TAGS%"=="" set TAGARG=--tags %TAGS%
 
@@ -15,7 +24,7 @@ echo.
 echo ===== 2/6 event detector, default settings (plots of the first 3 takes in figs\) =====
 %PY% analyze.py --subject %SUBJECT% %TAGARG% detect --plot 3
 echo.
-echo ===== 3/6 detector settings search =====
+echo ===== 3/6 detector settings search (Bayesian, takes a few minutes) =====
 %PY% analyze.py --subject %SUBJECT% %TAGARG% detect --sweep
 echo.
 echo ===== 4/6 camera rest-baseline anchoring =====

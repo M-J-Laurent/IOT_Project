@@ -6,11 +6,13 @@
   python analyze.py anchor                                         show the camera rest-baseline fix per recording
   python analyze.py baseline [--cv recording|tag|subject] [--labels nominal|cam] [--prior]
                                                                    3-stage baseline models, cross-validated
-Figures go to figs/ (gitignored).
+Figures go to figs/, a copy of each run's printed output to logs/ (both gitignored).
 """
 from __future__ import annotations
 
 import argparse
+import sys
+import time
 import warnings
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -27,6 +29,7 @@ from features import build_dataset
 from labels import FINGERS
 
 FIGS = Path(__file__).parent / "figs"
+LOGS = Path(__file__).parent / "logs"
 VALID_ODR = (13, 26, 52, 104, 208, 416, 833, 1660, 3330, 6660)
 
 
@@ -140,10 +143,7 @@ def cmd_detect(args):
     recs = select(args)
     cfg = dsp.DetCfg(acc_band=_pair(args.acc_band), gyr_band=_pair(args.gyr_band), hi=args.hi, lo=args.lo)
     if args.sweep:
-        print("\ngrid search (score = recall - 3 x false alarm), top 8:")
-        for score, c, m in dsp.sweep(recs, cfg)[:8]:
-            print(f"  score {score:5.2f}  band {c.acc_band[0]:g}-{c.acc_band[1]:g} Hz  hi {c.hi:g}x lo {c.lo:g}x   "
-                  f"recall {m['recall']:.2f}  false alarm {m['false_alarm']:.3f}  onset {m['onset_s'] * 1000:+.0f} ms")
+        _search(recs, args)
         return
     print(f"\ndetector: acc band {cfg.acc_band} Hz, gyro band {cfg.gyr_band} Hz, start >{cfg.hi:g}x / stop <{cfg.lo:g}x still energy")
     print(f"{'recording':58s} {'recall':>6} {'falseAlarm':>10} {'onset':>8} {'events':>6}")
@@ -155,12 +155,47 @@ def cmd_detect(args):
         print(f"{r.name[:58]:58s} {s['recall']:6.2f} {s['false_alarm']:10.3f} {s['onset_s'] * 1000:+7.0f}ms {s['events']:6d}")
         if i < args.plot:
             _plot_detection(r, fused, on, cfg)
-    print(f"{'MEAN':58s} {np.nanmean([s['recall'] for s in rows]):6.2f} {np.nanmean([s['false_alarm'] for s in rows]):10.3f} "
-          f"{np.nanmedian([s['onset_s'] for s in rows]) * 1000:+7.0f}ms")
-    truths = Counter(s["truth"] for s in rows)
+    print("\nsummary by group of takes:")
+    print(dsp.SUMMARY_HEADER)
+    print(dsp.summary_row("these settings", dsp.summarize(recs, rows)))
+    truths = Counter(s["truth"] for r, s in zip(recs, rows) if r.kind not in ("hand", "gesture"))
     print(f"ground truth: {dict(truths)} (cam = camera-observed finger motion, cue = metronome period)\n"
           "recall = share of truly-moving time flagged (+-0.15 s tolerance); false alarm = share of time >0.3 s away from "
-          "any true motion that is flagged; onset = first detection minus first true motion.")
+          "any true motion that is flagged; false/min = detections starting in such time; onset = first detection minus "
+          "first true motion. Hand-only and gesture takes get no recall/false alarm, only how much of them is flagged.")
+
+
+def _search(recs: list[Recording], args):
+    """Search on some sessions, score on a session the search never saw; then one final search on everything."""
+    def run(train, label):
+        return dsp.search(train, args.fa_limit, args.trials, args.sampler, args.seed,
+                          progress=lambda k, v: print(f"  {label}: trial {k}/{args.trials}, best objective {v:.3f}",
+                                                      flush=True))[0]
+
+    print(f"\nsettings search: {args.sampler}, {args.trials} trials each, highest finger recall with false alarm "
+          f"<= {args.fa_limit:.0%}")
+    tags = sorted({(r.subject, r.tag) for r in recs})
+    default = dsp.DetCfg()
+    if len(tags) > 1:
+        for held in tags:
+            train = [r for r in recs if (r.subject, r.tag) != held]
+            test = [r for r in recs if (r.subject, r.tag) == held]
+            if not any(r.kind == "finger" for r in train) or not any(r.kind == "finger" for r in test):
+                continue
+            best = run(train, f"holding out {held[1]}")
+            print(f"\n== tested on {held[0]}/{held[1]}, searched on the other session(s)\n  {dsp.describe(best)}")
+            print(dsp.SUMMARY_HEADER)
+            print(dsp.summary_row("searched: on its search data", dsp.evaluate(train, best)))
+            print(dsp.summary_row("searched: on the HELD-OUT session", dsp.evaluate(test, best)))
+            print(dsp.summary_row("current default, held-out", dsp.evaluate(test, default)) + "\n")
+    else:
+        print("only one session: the scores below are on the data that was searched, so they are optimistic")
+    best = run(recs, "all selected takes")
+    print(f"\n== final settings, searched on all the selected takes (no held-out score for exactly these)\n"
+          f"  {dsp.describe(best)}")
+    print(dsp.SUMMARY_HEADER)
+    print(dsp.summary_row("searched", dsp.evaluate(recs, best)))
+    print(dsp.summary_row("current default", dsp.evaluate(recs, default)))
 
 
 def _pair(text: str) -> tuple[float, float]:
@@ -308,7 +343,11 @@ def main():
     d.add_argument("--gyr-band", default="2,20")
     d.add_argument("--hi", type=float, default=8.0)
     d.add_argument("--lo", type=float, default=3.0)
-    d.add_argument("--sweep", action="store_true", help="grid-search band and thresholds")
+    d.add_argument("--sweep", action="store_true", help="search all detector settings (Bayesian optimisation)")
+    d.add_argument("--fa-limit", type=float, default=0.05, help="sweep: highest acceptable false-alarm share")
+    d.add_argument("--trials", type=int, default=150, help="sweep: settings tried per search")
+    d.add_argument("--sampler", choices=["tpe", "random"], default="tpe", help="sweep: Bayesian (tpe) or random")
+    d.add_argument("--seed", type=int, default=0)
     d.add_argument("--plot", type=int, default=0, help="save plots for the first N recordings")
     d.set_defaults(fn=cmd_detect)
 
@@ -329,7 +368,30 @@ def main():
     if args.data:
         global DATA
         DATA = Path(args.data)
-    args.fn(args)
+    LOGS.mkdir(exist_ok=True)      # keep a copy of everything printed, so results aren't lost with the terminal
+    log = LOGS / f"{time.strftime('%Y%m%d-%H%M%S')}_{args.cmd}.txt"
+    with log.open("w", encoding="utf-8") as f:
+        f.write("analyze.py " + " ".join(sys.argv[1:]) + "\n")
+        sys.stdout = _Tee(sys.__stdout__, f)
+        try:
+            args.fn(args)
+        finally:
+            sys.stdout = sys.__stdout__
+    print(f"(copy saved to {log})")
+
+
+class _Tee:
+    def __init__(self, *streams):
+        self.streams = streams
+
+    def write(self, text):
+        for s in self.streams:
+            s.write(text)
+        return len(text)
+
+    def flush(self):
+        for s in self.streams:
+            s.flush()
 
 
 if __name__ == "__main__":
