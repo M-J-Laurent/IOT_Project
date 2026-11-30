@@ -72,12 +72,12 @@ def main():
     L = ["# 03: choosing the event-detector settings", "",
          f"Data: {a.subject}, sessions " + " and ".join(f"`{t}` ({len(sess[t])} takes)" for t in tags)
          + " (board re-mounted in between). Goal: highest finger recall with false alarms <= "
-         f"{FA_LIMIT:.0%}. {a.trials} trials per search, {a.seeds} seeds. Regenerate: "
+         f"{FA_LIMIT:.0%} and false triggers <= {dsp.FPM_LIMIT:g}/min. {a.trials} trials per search, {a.seeds} seeds. Regenerate: "
          "`python experiments/03_detector_search/run.py`.", "",
          "## Searched on one session, scored on the other", "",
          "Mean over both directions (and over seeds for the searches; ± is the standard deviation over seeds of that mean).",
          "", "| method | search-session recall / false alarm | **held-out recall** | **held-out false alarm** | held-out "
-         "recall range | held-out firing, hand-only |", "|---|---|---|---|---|---|"]
+         "recall range | held-out false triggers/min | held-out firing, hand-only |", "|---|---|---|---|---|---|---|"]
 
     def held_rows(cfg_for):
         """cfg_for(train_tag, seed) -> settings. Returns array [seed][direction] of (train m, test m)."""
@@ -97,11 +97,11 @@ def main():
         spread = f" ± {rec.mean(axis=1).std():.3f}" if name not in FIXED else ""
         L.append(f"| {name} | {stat(0, 'recall').mean():.3f} / {stat(0, 'false_alarm').mean():.3f} "
                  f"| **{rec.mean():.3f}**{spread} | **{fa.mean():.3f}** | {rec.min():.2f} - {rec.max():.2f} "
-                 f"| {stat(1, 'hand_fire').mean():.2f} |")
-    L += ["", "The fixed settings were not tuned to the 5% limit, so compare their recall together with their false "
+                 f"| {stat(1, 'false_per_min').mean():.1f} | {stat(1, 'hand_fire').mean():.2f} |")
+    L += ["", "The fixed settings were not tuned to these limits, so compare their recall together with their false "
           "alarm. The old grid winner was picked on `main` (with an earlier scoring), so only its `day2` score is truly "
           "held-out.", "", "## How fast each search improves", "",
-          "Best objective found so far on the search session (recall, minus 20 x any false alarm above the limit), mean "
+          "Best objective found so far on the search session (recall, minus penalties for breaking either limit), mean "
           "over both sessions and all seeds:", ""]
     marks = [m for m in (25, 50, 100, 150, 200, 300, 500) if m <= a.trials]
     L += ["| sampler | " + " | ".join(f"{m} trials" for m in marks) + " |", "|---|" + "---|" * len(marks)]
@@ -115,12 +115,18 @@ def main():
     best_m, best_c = max(scored, key=lambda mc: dsp.objective_value(mc[0], FA_LIMIT))
     L += ["", "## Searched on both sessions together (no held-out data left for these)", "",
           "One search per seed. If very different settings score about the same, the exact values are not meaningful.", "",
-          "| seed | recall | false alarm | settings |", "|---|---|---|---|"]
-    L += [f"| {i} | {m['recall']:.3f} | {m['false_alarm']:.3f} | {dsp.describe(c)} |" for i, (m, c) in enumerate(scored)]
+          "| seed | recall | false alarm | false/min | settings |", "|---|---|---|---|---|"]
+    L += [f"| {i} | {m['recall']:.3f} | {m['false_alarm']:.3f} | {m['false_per_min']:.1f} | {dsp.describe(c)} |" for i, (m, c) in enumerate(scored)]
     L += ["", f"### Best of these: all groups of takes, both sessions", "", f"{dsp.describe(best_c)}", "", "```",
           dsp.SUMMARY_HEADER, dsp.summary_row("best searched", best_m)]
     L += [dsp.summary_row(n.split(" (")[0], dsp.evaluate(both, c)) for n, c in FIXED.items()]
     L += ["```", ""]
+    L += ["## History", "",
+          "The first run ([results_first_run_flawed_scoring.md](results_first_run_flawed_scoring.md)) counted recall after "
+          "padding each detection by +-0.15 s but false alarm without padding. Bayesian search found that a detector "
+          "flickering in short pulses scored high this way (about 41 false triggers/min vs 4-8 for the fixed settings). "
+          "Fixed by scoring both on the unpadded output and limiting false triggers per minute. Recall numbers in the two "
+          "files are therefore not comparable.", ""]
     (HERE / "results.md").write_text("\n".join(L), encoding="utf-8")
     print(f"wrote {HERE / 'results.md'} after {time.time() - t0:.0f} s")
 

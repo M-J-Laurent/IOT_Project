@@ -97,7 +97,9 @@ def score_detection(rec: Recording, on: np.ndarray, tol: float = 0.3, gt: str = 
 
     gt="cam": the camera sees a finger moving (human timing deviates from the beeps by up to ~1 s, so this is the
     better truth); gt="cue": the metronome movement period. "auto" uses the camera when the recording has one.
-      recall       share of truly-moving time flagged (counting a hit within +-0.15 s)
+      recall       share of truly-moving time flagged. Measured on the same unpadded output as the false alarm: it
+                   used to count anything within +-0.15 s of a detection as a hit, and the settings search exploited
+                   that with a flickering detector (experiments/03_detector_search)
       false_alarm  share of time farther than `tol` from any true motion that is flagged
       onset_s      first detection minus first true motion (negative = early)
       false_events detections that START farther than `tol` from any true motion, over far_s seconds of such time
@@ -113,9 +115,8 @@ def score_detection(rec: Recording, on: np.ndarray, tol: float = 0.3, gt: str = 
         return out
     truth, out["truth"] = motion_truth(rec, gt)
     far = settled & ~_dilate(truth, rec.fs, tol) if truth.any() else settled
-    hit = _dilate(on, rec.fs, 0.15)
     if truth.any():
-        out["recall"] = float(hit[truth].mean())
+        out["recall"] = float(on[truth].mean())
         # the camera-motion mask comes from a centred 0.5 s window, so it flags motion ~0.25 s early
         t0 = rec.t[np.argmax(truth)] + (0.25 if out["truth"] == "cam" else 0.0)
         i0 = min(int(np.searchsorted(rec.t, t0)), len(on) - 1)
@@ -172,14 +173,19 @@ def _suggest(trial) -> DetCfg:
                   fuse=trial.suggest_categorical("fuse", ["max", "acc", "gyr"]))
 
 
-def objective_value(m: dict, fa_limit: float) -> float:
-    """Highest recall with false alarms <= fa_limit. Going over costs 20 points of recall per point of false alarm,
-    which makes the limit effectively hard while still telling the optimiser which way is "closer"."""
-    return m["recall"] - 20.0 * max(0.0, m["false_alarm"] - fa_limit)
+FPM_LIMIT = 10.0   # false triggers per minute
+
+
+def objective_value(m: dict, fa_limit: float, fpm_limit: float = FPM_LIMIT) -> float:
+    """Highest recall with false alarms <= fa_limit AND false triggers <= fpm_limit per minute (many short false
+    detections are as annoying as a long one, but barely count as time). Going over costs 20 points of recall per point
+    of false alarm and 2 points per extra trigger/min: effectively hard limits that still show which way is "closer"."""
+    return (m["recall"] - 20.0 * max(0.0, m["false_alarm"] - fa_limit)
+            - 0.02 * max(0.0, m["false_per_min"] - fpm_limit))
 
 
 def search(recs: list[Recording], fa_limit: float = 0.05, trials: int = 200, sampler: str = "tpe", seed: int = 0,
-           progress=None) -> tuple[DetCfg, dict, list[float]]:
+           progress=None, fpm_limit: float = FPM_LIMIT) -> tuple[DetCfg, dict, list[float]]:
     """Bayesian optimisation (Optuna TPE) of the detector settings, or random search for comparison.
     Only finger and still takes steer the search. Returns (best settings, their summary on `recs`, best-so-far curve)."""
     import optuna
@@ -198,7 +204,7 @@ def search(recs: list[Recording], fa_limit: float = 0.05, trials: int = 200, sam
         cfg = _suggest(trial)
         m = evaluate(fit, cfg)
         seen[trial.number] = cfg
-        v = objective_value(m, fa_limit)
+        v = objective_value(m, fa_limit, fpm_limit)
         curve.append(max(v, curve[-1]) if curve else v)
         if progress and (trial.number + 1) % 25 == 0:
             progress(trial.number + 1, curve[-1])

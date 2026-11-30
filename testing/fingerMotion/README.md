@@ -68,7 +68,7 @@ The gyro default is now ±1000 deg/s (same as the app; ±500 clipped on fast wri
 ```powershell
 python analyze.py spectra                      # where is the energy? SNR per band/finger, suggested ODR -> figs/spectra_<rate>Hz.png
 python analyze.py detect --plot 3              # lab06-style event detector, scored against camera-observed motion
-python analyze.py detect --sweep               # Bayesian search of the settings: best recall with false alarm <= 5%
+python analyze.py detect --sweep               # Bayesian search of the settings: best recall with false alarm <= 5% and <= 10 false triggers/min
 python analyze.py anchor                       # camera rest-baseline fix (raw vs per-take anchored)
 python analyze.py baseline --cv recording      # stage 1/2/3 baseline models (window band-power features + gradient boosting)
 python analyze.py baseline --cv tag --prior    # honest split by session; --prior feeds stage 3 the previous position

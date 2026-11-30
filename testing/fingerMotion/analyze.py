@@ -160,7 +160,7 @@ def cmd_detect(args):
     print(dsp.summary_row("these settings", dsp.summarize(recs, rows)))
     truths = Counter(s["truth"] for r, s in zip(recs, rows) if r.kind not in ("hand", "gesture"))
     print(f"ground truth: {dict(truths)} (cam = camera-observed finger motion, cue = metronome period)\n"
-          "recall = share of truly-moving time flagged (+-0.15 s tolerance); false alarm = share of time >0.3 s away from "
+          "recall = share of truly-moving time flagged; false alarm = share of time >0.3 s away from "
           "any true motion that is flagged; false/min = detections starting in such time; onset = first detection minus "
           "first true motion. Hand-only and gesture takes get no recall/false alarm, only how much of them is flagged.")
 
@@ -170,10 +170,10 @@ def _search(recs: list[Recording], args):
     def run(train, label):
         return dsp.search(train, args.fa_limit, args.trials, args.sampler, args.seed,
                           progress=lambda k, v: print(f"  {label}: trial {k}/{args.trials}, best objective {v:.3f}",
-                                                      flush=True))[0]
+                                                      flush=True), fpm_limit=args.fpm_limit)[0]
 
     print(f"\nsettings search: {args.sampler}, {args.trials} trials each, highest finger recall with false alarm "
-          f"<= {args.fa_limit:.0%}")
+          f"<= {args.fa_limit:.0%} and false triggers <= {args.fpm_limit:g}/min")
     tags = sorted({(r.subject, r.tag) for r in recs})
     default = dsp.DetCfg()
     if len(tags) > 1:
@@ -345,6 +345,7 @@ def main():
     d.add_argument("--lo", type=float, default=3.0)
     d.add_argument("--sweep", action="store_true", help="search all detector settings (Bayesian optimisation)")
     d.add_argument("--fa-limit", type=float, default=0.05, help="sweep: highest acceptable false-alarm share")
+    d.add_argument("--fpm-limit", type=float, default=dsp.FPM_LIMIT, help="sweep: most false triggers per minute")
     d.add_argument("--trials", type=int, default=150, help="sweep: settings tried per search")
     d.add_argument("--sampler", choices=["tpe", "random"], default="tpe", help="sweep: Bayesian (tpe) or random")
     d.add_argument("--seed", type=int, default=0)
