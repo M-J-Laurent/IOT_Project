@@ -1,0 +1,9 @@
+{
+  "sample_to_frame_median_ms": 112.07095001009293,
+  "sample_to_frame_p95_ms": 205.13108504237607,
+  "one_way_usb_ms": 5.394950014306232,
+  "frames": 11249,
+  "simulated": false,
+  "rate_hz": 416.0,
+  "renderer": "gl"
+}

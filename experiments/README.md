@@ -21,6 +21,9 @@ Numbers marked *one session* come from a single recording session by one person 
 | L | Camera calibration across sessions | one calibration file per person vs one per session | A new `camcalib` overwrote the file, so older sessions were silently re-labelled with the new calibration. The raw angle files showed all 54 `main` camera takes match the old one exactly | Calibration saved in every take and session folder | `dataio.py` |
 | M | Why did live and offline finger decisions differ? What should the live still reference be? | learned from the first sample (old) vs after a 0.5 s or 1 s wait vs the offline reference; replayed recordings, model tested on a session it had not seen | With the offline reference they agree 100%, so the reference was the whole difference. Old vs 1 s wait, finger-set agreement: 66.5% -> 94.8% (`day2`), 81.9% -> 97.5% (`main`). Mean finger F1 against the camera: 0.43 -> 0.48 (`day2`), 0.43 -> 0.46 (`main`); stage 1 balanced accuracy about unchanged (0.54 -> 0.53, 0.67 -> 0.67) | Live predictor waits 1 s, then learns for 1.5 s (as the detector already did) | [04](04_live_still_baseline/results.md) |
 | N | Which takes are unusable, and does leaving them out of training help? | per-take checks (see `quality.py`); training with all vs without unusable vs the same number removed at random, always tested on every take of the unseen session | 19 of 152 takes unusable, 18 of them because the rest period was not still (mostly takes with hand movement). Timing match to the beeps was rejected as a check: fast takes scoring very low still contained their reps. Training without them: stage 1 0.62 -> 0.64 (random removal 0.62 +- 0.02), finger F1 0.45 -> 0.43 (random 0.42 +- 0.02): **no demonstrated benefit** | Keep the checks to catch bad takes while recording; do not claim they improve the model | [05](05_take_quality/results.md) |
+| O | How do samples really reach the PC? (first run of the merged app on the real board) | batch timing with the default, 16 KB and 256 KB receive buffers | About 4 KB blocks every ~209 ms with every buffer size (Windows PC). App: 112 ms median, 205 ms 95th percentile sample-to-frame (the 7 ms in H was the fake board); models ran every ~205 ms instead of 100 ms | Open: see below | `app/results/live_test.json` (local) |
+| P | Recorder timing: when did the movement start in each take? | phases from PC arrival time (old) vs board sample time placed on the PC clock | Arrival time put the start early by a different amount each take. Slower `main`/`day2` takes with a good match: camera "ahead" of the IMU in 97%, mostly -200..-20 ms, impossible for a webcam. New method, simulated 210 ms blocks: within 3 ms | Fixed in `record.py` (`"timing": "board"` in the .json). Confirmed with real board + camera on `day3`: takes with a good match -40..0 ms (median -20, was about -100..-120) | `record.py` |
+| Q | The live test confused the fingers: live app or model? (`day3`: board moved slightly) | saved model with offline features vs through the live predictor; models that had seen this mounting (leave one `day3` take out) | Offline and live are about equally poor (mean finger F1 0.40 / 0.40, index 0.19): **not a live-app problem**. On 41-68% of a single finger's movement windows no finger is reported at all, although stage 1 mostly says "finger". Trained on the other 14 `day3` takes only: 0.26; added to main+day2: 0.39 (index 0.29, ring worse). Too few `day3` takes to say what same-mounting data can do | Model/feature changes and more correctly timed data are needed; fine-tuning the app will not fix it | [06](06_new_mounting/results.md) |
 
 ## Open problems found while measuring
 - **Finger movement disturbs table mode.** During finger-only takes (hand meant to be still) the table-mode tracker
@@ -35,6 +38,15 @@ Numbers marked *one session* come from a single recording session by one person 
 - **Nothing checks that the hand really was still while the live reference was learned.** If it moves in the first
   2.5 s after the start or after space, every later finger decision is skewed. Candidate: reject a noisy reference and
   start over. (The replays in [04](04_live_still_baseline/results.md) all start with a deliberate rest.)
+- **`main`, `day2`, `calib-day2` have the old timing:** camera labels and rest/movement boundaries are off by roughly
+  0-0.2 s, differently in every take. All model and detector scores so far were measured with this error. The estimated
+  `delay_s` in each .json could be used to correct them approximately; not done or tested.
+- **Live latency on the real board** comes from the ~0.2 s blocks (O). Candidate, untested: have the firmware send
+  samples in short bursts with idle gaps so the USB bridge hands over partial blocks. Check for lost samples.
+- **First live trial with the trained model** (wearer's observation, not counted): no false movement while still; only the
+  thumb was identified correctly (index and pinky movements were noticed but assigned to the wrong finger); moving the
+  hand lit 3+ fingers. Experiment 06: the model is similarly poor offline on this mounting (Q); why it does worse here
+  than on earlier unseen sessions (index especially) is not known.
 
 ## Planned: how the board is mounted (foam / cloth, and where on the hand)
 Keep everything else fixed, so that a difference can be attributed to the mount.
@@ -47,9 +59,11 @@ Keep everything else fixed, so that a difference can be attributed to the mount.
 | `place-<where>` | best material, board moved (note the spot, take a photo for the report) |
 
 Per condition, in one sitting: the same set (each finger alone, medium speed, 5 reps, plus a 30-beat still take):
+From `testingingerMotion` with the venv active (`--rate` and `--baud` are required: `record.py` alone defaults to 104/s;
+`--cam` is the webcam index from `scripts\config.cmd`):
 ```
-python record.py --cam 1 session single --subject jay --speeds med --reps 5 --tag mount-foam-1
-python record.py one --subject jay --hand still --reps 30 --tag mount-foam-1
+python record.py --rate 416 --baud 460800 --cam 0 session single --subject jay --speeds med --reps 5 --tag mount-bare-1
+python record.py --rate 416 --baud 460800 one --subject jay --hand still --reps 30 --tag mount-bare-1
 ```
 - Take the board off and repeat each condition at least once more (`-2`): without a repeat, a difference between
   materials can't be told apart from the ordinary difference between two mountings.

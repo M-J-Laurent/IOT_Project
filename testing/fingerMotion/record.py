@@ -75,12 +75,15 @@ def describe(spec: Spec) -> str:
 def capture(dev, cfg, spec: Spec, cam=None) -> dict:
     tl = Timeline(spec)
     rows: list[tuple] = []
-    state = {"phase": "REST", "run": True}
+    arrivals: list[tuple[float, int]] = []  # (PC time a block arrived, index of its newest sample in rows)
+    state = {"run": True}
 
     def reader():
         while state["run"]:
-            for s in dev.read_samples():
-                rows.append((state["phase"], *s))
+            block = dev.read_samples()
+            if block:
+                rows.extend(block)
+                arrivals.append((time.perf_counter(), len(rows) - 1))
 
     if cam:
         cam.begin_log()
@@ -98,7 +101,6 @@ def capture(dev, cfg, spec: Spec, cam=None) -> dict:
             if tl.audible:
                 beep(600)
         sleep_until(tm)
-        state["phase"] = "MOVE"
         if hasattr(dev, "moving"):
             dev.moving = spec.kind != "rest"
         for i, tt in enumerate(tl.tick_times):
@@ -107,7 +109,6 @@ def capture(dev, cfg, spec: Spec, cam=None) -> dict:
                 beep(1200 if tl.accent[i] else 800)
             tgt = "  ".join(f"{f}={tl.wps[f][i]:g}" for f in tl.wps) or f"{i}/{tl.n - 1}"
             print(f"\r  [{i:>3}/{tl.n - 1}] {tgt:<60}", end="", flush=True)
-        state["phase"] = "END"
         if hasattr(dev, "moving"):
             dev.moving = False
         print("\n  rest (hold still)...")
@@ -117,22 +118,32 @@ def capture(dev, cfg, spec: Spec, cam=None) -> dict:
         th.join(2)
         dev.stop()
     cam_log = cam.end_log() if cam else None
-    return finalize(rows, spec, cfg, tl, cam_log, tm, cam.calib if cam else None)
+    return finalize(rows, arrivals, spec, cfg, tl, cam_log, tm, cam.calib if cam else None)
 
 
-def finalize(rows, spec: Spec, cfg, tl: Timeline, cam_log=None, tm=0.0, calib=None) -> dict:
+def board_to_pc_offset(t: np.ndarray, arrivals) -> float:
+    """PC time = board time + offset. Samples reach the PC late and in blocks (about 4 KB, every ~0.2 s over this USB
+    bridge), so WHEN a sample arrives says little about when it was measured. The newest sample of the promptest block
+    waited least, so the smallest (arrival - board time) is the best estimate of the clock offset."""
+    return min(host - t[i] for host, i in arrivals)
+
+
+def finalize(rows, arrivals, spec: Spec, cfg, tl: Timeline, cam_log=None, tm=0.0, calib=None) -> dict:
     if len(rows) < 50:
         raise RuntimeError(f"only {len(rows)} samples received - check the connection")
-    phase = np.array([r[0] for r in rows])
-    arr = np.array([r[1:] for r in rows], dtype=np.int64)
+    arr = np.array(rows, dtype=np.int64)
     seq, t_us = arr[:, 0], arr[:, 1]
     t = ((t_us - t_us[0]) & 0xFFFFFFFF) / 1e6
     acc = arr[:, 2:5] * cfg.accel_g_per_lsb
     gyr = arr[:, 5:8] * cfg.gyro_dps_per_lsb
 
-    move = np.where(phase == "MOVE")[0]
-    t_move0 = float(t[move[0]])
-    rel = t - t_move0
+    # phases come from the board's own sample times, placed on the PC clock that drives the beeps and the camera
+    since_start = t + board_to_pc_offset(t, arrivals) - tm
+    phase = np.where(since_start < 0, "REST", np.where(since_start < tl.duration, "MOVE", "END"))
+    if not (phase == "MOVE").any():
+        raise RuntimeError("no samples from the movement period - check the connection")
+    t_move0 = float(t[0] - since_start[0])   # movement start in board time
+    rel = since_start
     nominal = tl.nominal(rel)
     cue = np.zeros(len(t), dtype=int)
     idx = np.searchsorted(rel, tl.tick_times)
@@ -253,6 +264,7 @@ def save(rec: dict, cfg, folder: Path | None = None) -> Path:
         "cam": "cam_<finger> = webcam-derived position (0 curled, 0.5 rest, 1 open) resampled to IMU time; cam_ok = 1 if a valid frame is within 100 ms. Raw frames in the .cam.csv. stats.cam.delay_s = estimated camera latency vs IMU (reported, not applied).",
         "cue": "0 none, 1 beep on a waypoint, 2 accent beep (start of a repetition)",
         "move_start_t_s": rec["t_move0"],
+        "timing": "board",  # phases placed by board sample time; recordings without this field used arrival time
         "move_duration_s": rec["tl"].duration,
         "stats": rec["stats"],
         "cam_calib": rec.get("cam_calib"),  # the calibration these camera labels were made with
