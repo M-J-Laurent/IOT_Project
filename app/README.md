@@ -121,6 +121,8 @@ Only recordings made at 416/s are used (the live app's rate). The newest model i
 `--finger-model models/fingers_jay.joblib`. The person wearing the glove should be the one whose data trained it.
 With `--fingers trained`, keep hand and fingers still for about 3 s after the start, and again after pressing space:
 the model waits 1 s for the hand to settle, then learns what "still" looks like, and everything is measured against that.
+If moving your hand sets the fingers off, add `--finger-confidence 0.6` (stricter: `0.7`). It misses more real finger
+movements in return (numbers: `../experiments/10_hand_data/stricter.md`; measured with the extra-trees model).
 
 ## The finger model hookup (for the fingerMotion side)
 `--fingers model` loads `testing/fingerMotion/live.py`, which should contain:

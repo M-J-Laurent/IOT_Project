@@ -240,7 +240,8 @@ def pick_renderer(name: str):
 
 def make_source(a, fs: float):
     if a.fingers == "trained":
-        return fingerlib.ModelFingers(fs, "trained", mode=a.finger_mode, path=a.finger_model)
+        return fingerlib.ModelFingers(fs, "trained", mode=a.finger_mode, path=a.finger_model,
+                                      min_conf=a.finger_confidence)
     return fingerlib.SOURCES[a.fingers](fs)
 
 
@@ -347,6 +348,10 @@ def main():
     p.add_argument("--finger-mode", choices=["pulse", "integrate"], default="pulse",
                    help="for --fingers trained: pulse = moving finger bends then relaxes (which finger); "
                         "integrate = holds the curl amount (needs a model trained on webcam labels)")
+    p.add_argument("--finger-confidence", type=float, default=0.0,
+                   help="for --fingers trained: only report a finger when the model is more sure than this (0 = off). "
+                        "About 0.6 or 0.7 for the extra-trees model: fewer false fingers when only the hand moves, more "
+                        "real movements missed (experiments/10_hand_data)")
     p.add_argument("--log", help="also save the raw samples to this CSV")
     p.add_argument("--left", action="store_true", help="draw a left hand")
     p.add_argument("--mount", choices=list(MOUNTS), default="auto", help="how the board sits on the hand (key m cycles)")

@@ -25,7 +25,7 @@ from features import band_edges, rich_features, shape_features, window_features
 
 MODELS = Path(__file__).resolve().parent / "models"                 # your local models (gitignored)
 SHARED = Path(__file__).resolve().parents[1] / "shared"  # committed: shared/<owner>/models/
-LABELS = {0: "still", 1: "FINGER", 2: "other motion"}
+LABELS = {0: "still", 1: "FINGER", 2: "other motion", 3: "not sure it is a finger"}
 
 
 def _published(model: Path) -> str:
@@ -60,13 +60,17 @@ def probabilities(clf, x: np.ndarray) -> np.ndarray:
     return total / len(trees)
 
 
-def decide(m: dict, x: np.ndarray) -> tuple[int, np.ndarray]:
+def decide(m: dict, x: np.ndarray, min_conf: float = 0.0) -> tuple[int, np.ndarray]:
     """Stages 1 and 2 for one feature row (1, n): (0 still / 1 finger / 2 other, which of the 5 fingers move).
+    min_conf > 0: stage 1 says "finger" only if its probability is above this, else 3 (not sure). It can only remove
+    detections. It cuts false ones during hand-only movement and misses more real ones (experiments/10_hand_data).
     With m["pick_one"], a window judged "finger" always names at least the most likely finger: five independent yes/no
     models otherwise often all said no (experiments/07_model_changes)."""
     first = m["clf1"]
     p1 = int(first.classes_[probabilities(first, x).argmax()]) if m.get("pick_one") else int(first.predict(x)[0])
     active = np.zeros(5, bool)
+    if p1 == 1 and min_conf > 0 and probabilities(first, x)[list(first.classes_).index(1)] <= min_conf:
+        return 3, active
     if p1 != 1:
         return p1, active
     if not m.get("pick_one"):
@@ -82,7 +86,7 @@ def decide(m: dict, x: np.ndarray) -> tuple[int, np.ndarray]:
 
 class FingerPredictor:
     def __init__(self, fs: float, path: str | Path | None = None, baseline_s: float = 1.5, rest_tau_s: float = 8.0,
-                 mode: str = "pulse", settle_s: float = 1.0):
+                 mode: str = "pulse", settle_s: float = 1.0, min_conf: float = 0.0):
         import joblib
 
         self.path = Path(path) if path else latest_model()
@@ -91,6 +95,7 @@ class FingerPredictor:
         self.window_samples = int(round(self.m["win"] * self.fs))
         self.edges = band_edges(self.fs)
         self.settle_s, self.baseline_s, self.rest_tau_s, self.mode = settle_s, baseline_s, rest_tau_s, mode
+        self.min_conf = min_conf
         self.reset()
 
     def reset(self):
@@ -133,7 +138,7 @@ class FingerPredictor:
 
         dt = min(0.2, dt)
         x = (self._features(seg) - self.base_feat)[None, :]
-        self.p1, self.active = decide(self.m, x)
+        self.p1, self.active = decide(self.m, x, self.min_conf)
         if self.mode == "integrate":
             xr = x[:, :self.m.get("reg_features") or x.shape[1]]  # stage 3 may use fewer features than stages 1-2
             for j in np.flatnonzero(self.active):
