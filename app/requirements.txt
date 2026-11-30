@@ -1,7 +1,15 @@
+# Everything the GloveSense app needs (run setup.cmd on Windows, ./setup.sh on Mac/Linux).
 pyserial
-numpy
+numpy>=2.0
 scipy
 matplotlib
-# for the finger model (testing/fingerMotion):
 pandas
-scikit-learn
+joblib
+threadpoolctl
+# Saved models (shared/models/*.joblib) are Python pickles: they only load reliably with the scikit-learn version
+# they were trained with, so keep this pinned and re-publish the models if you change it. Needs Python 3.11+.
+scikit-learn==1.9.1
+# GPU 3D window (the default renderer; --renderer mpl falls back to matplotlib if it won't run)
+PySide6
+pyqtgraph
+PyOpenGL

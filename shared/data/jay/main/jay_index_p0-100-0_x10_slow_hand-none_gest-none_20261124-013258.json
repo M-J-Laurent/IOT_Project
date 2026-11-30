@@ -1,0 +1,54 @@
+{
+  "file": "jay_index_p0-100-0_x10_slow_hand-none_gest-none_20261124-013258.csv",
+  "spec": {
+    "subject": "jay",
+    "fingers": {
+      "index": "0-100-0"
+    },
+    "reps": 10,
+    "speed": "slow",
+    "hand": "none",
+    "gesture": "none",
+    "tag": "main",
+    "notes": "",
+    "kind": "finger"
+  },
+  "sensor": {
+    "rate_hz": 416,
+    "accel_g": 4,
+    "gyro_dps": 500,
+    "accel_g_per_lsb": 0.00012207,
+    "gyro_dps_per_lsb": 0.0175
+  },
+  "units": {
+    "aX/aY/aZ": "g",
+    "gX/gY/gZ": "deg/s",
+    "t_s": "seconds since first sample (device clock)",
+    "finger columns": "NOMINAL position 0..1 assuming you followed the metronome"
+  },
+  "phases": {
+    "REST": "3.0s still baseline",
+    "MOVE": "metronome-paced movement",
+    "END": "2.0s still tail"
+  },
+  "cam": "cam_<finger> = webcam-derived position (0 curled, 0.5 rest, 1 open) resampled to IMU time; cam_ok = 1 if a valid frame is within 100 ms. Raw frames in the .cam.csv. stats.cam.delay_s = estimated camera latency vs IMU (reported, not applied).",
+  "cue": "0 none, 1 beep on a waypoint, 2 accent beep (start of a repetition)",
+  "move_start_t_s": 3.10483,
+  "move_duration_s": 22.0,
+  "stats": {
+    "samples": 11707,
+    "effective_rate_hz": 431.6,
+    "late_samples": 0,
+    "seq_gaps": 0,
+    "activity_ratio_accel": 3.5,
+    "activity_ratio_gyro": 1.6,
+    "cam": {
+      "frames": 445,
+      "valid_fraction": 1.0,
+      "fps": 16.3,
+      "delay_s": -0.1,
+      "delay_corr": 0.66
+    }
+  },
+  "recorded_at": "2026-11-24T01:32:58"
+}

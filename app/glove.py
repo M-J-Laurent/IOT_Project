@@ -27,6 +27,8 @@ class Glove:
     def __init__(self, port: str = "auto", rate: int = 416, accel_g: int = 4, gyro_dps: int = 1000, baud: int = BAUD):
         self.fake = port == "fake"
         self.dev = device.open_device(port, baud)
+        if hasattr(getattr(self.dev, "ser", None), "set_buffer_size"):  # Windows: default driver buffer is only 4 KB
+            self.dev.ser.set_buffer_size(rx_size=1 << 18)             # (~0.2 s at 416 Hz); 256 KB rides out stalls
         self.cfg = self.dev.configure(rate, accel_g, gyro_dps)
         self.streaming = False
 
@@ -83,3 +85,63 @@ class Glove:
         finally:
             self.streaming = False
             self.dev.close()
+
+
+class ReplayGlove:
+    """Plays a recorded CSV back in real time as if it were the board: `--port replay:path/to/file.csv`.
+    Reads fingerMotion recordings (t_s, aX..gZ) and hand-tracker recordings (t_us, ax_g..gz_dps), .csv or .csv.gz.
+    Loops at the end. `fs` is the rate measured from the file."""
+
+    fake = True
+
+    def __init__(self, path: str, speed: float = 1.0):
+        import pandas as pd
+
+        d = pd.read_csv(path)
+        if "t_s" in d.columns:
+            t = d["t_s"].to_numpy(float)
+            x = d[["aX", "aY", "aZ", "gX", "gY", "gZ"]].to_numpy(float)
+        else:
+            us = d["t_us"].to_numpy(np.int64)
+            t = np.r_[0, np.cumsum(np.diff(us) % (1 << 32))] / 1e6
+            x = d[["ax_g", "ay_g", "az_g", "gx_dps", "gy_dps", "gz_dps"]].to_numpy(float)
+        self.t, self.x, self.speed = t - t[0], x, speed
+        self.rate = (len(t) - 1) / (t[-1] - t[0])
+        self.span = self.t[-1] + 1.0 / self.rate
+        self.name = Path(path).name
+        self.i, self.loops, self.t0 = 0, 0, None
+
+    @property
+    def fs(self) -> float:
+        return float(self.rate)
+
+    def describe(self) -> str:
+        return f"REPLAY of {self.name} ({self.rate:.0f} Hz)"
+
+    def ping_ms(self, n: int = 30) -> np.ndarray:
+        return np.full(n, 0.0)
+
+    def start(self):
+        self.i, self.loops, self.t0 = 0, 0, time.perf_counter()
+
+    def read(self) -> list[tuple]:
+        time.sleep(0.004)
+        now = (time.perf_counter() - self.t0) * self.speed
+        out = []
+        while self.loops * self.span + self.t[self.i] <= now:
+            seq = self.loops * len(self.t) + self.i
+            t_us = int((self.loops * self.span + self.t[self.i]) * 1e6) & 0xFFFFFFFF
+            out.append((seq, t_us, *self.x[self.i]))
+            self.i += 1
+            if self.i == len(self.t):
+                self.i, self.loops = 0, self.loops + 1
+        return out
+
+    def close(self):
+        pass
+
+
+def open_glove(port: str, rate: int, accel_g: int, gyro_dps: int):
+    if port.startswith("replay:"):
+        return ReplayGlove(port[len("replay:"):])
+    return Glove(port, rate, accel_g, gyro_dps)

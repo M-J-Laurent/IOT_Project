@@ -58,6 +58,12 @@ python record.py --cam 0 session single --subject jay      # same as before, now
 - Use `--cam` for finger sets (single/all/combos, finger+hand if the hand stays in view). Skip it for walking/hand-only/gesture sets, which only need class labels.
 - `--cam fake` simulates a camera for testing.
 
+## Sharing and the combined app
+The live app (hand + fingers) is in [`app/`](../../app/README.md). To share recordings with your partner, publish them
+into [`shared/`](../../shared/share.py) (`python shared/share.py data --subject jay --tags main`, from the repo root);
+`analyze.py --data ../../shared/data ...` reads those copies. Experiment results and decisions: [`experiments/`](../../experiments/README.md).
+The gyro default is now ±1000 deg/s (same as the app; ±500 clipped on fast wrist rotations).
+
 ## Analysis tools (`analyze.py`)
 ```powershell
 python analyze.py spectra                      # where is the energy? SNR per band/finger, suggested ODR -> figs/spectra_<rate>Hz.png

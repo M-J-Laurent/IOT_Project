@@ -20,15 +20,19 @@ import numpy as np
 import glove  # noqa: F401
 from features import band_edges, rich_features, window_features
 
-MODELS = Path(__file__).resolve().parent / "models"
+MODELS = Path(__file__).resolve().parent / "models"                 # your local models (gitignored)
+SHARED_MODELS = Path(__file__).resolve().parents[1] / "shared" / "models"  # committed, shared with your partner
 LABELS = {0: "still", 1: "FINGER", 2: "other motion"}
 
 
 def latest_model() -> Path:
-    files = sorted(MODELS.glob("fingers_*.joblib"), key=lambda p: p.stat().st_mtime)
-    if not files:
-        raise SystemExit("No trained finger model in app/models/. Run: python train_fingers.py --subject <you>")
-    return files[-1]
+    """Newest local model; if you have none, the newest shared one."""
+    for folder in (MODELS, SHARED_MODELS):
+        files = sorted(folder.glob("fingers_*.joblib"), key=lambda p: p.stat().st_mtime)
+        if files:
+            return files[-1]
+    raise SystemExit("No trained finger model in app/models/ or shared/models/. "
+                     "Run: python train_fingers.py --subject <you>")
 
 
 class FingerPredictor:
@@ -46,10 +50,10 @@ class FingerPredictor:
 
     def reset(self):
         self.segs = []
-        self.t_first = None
+        self.t_base = 0.0       # sample time collected for the still baseline
         self.base_sig = self.base_feat = None
         self.pos = np.full(5, 0.5)
-        self.t_last = None
+        self.t_last = None      # wall clock, only used when the caller doesn't pass dt
         self.p1, self.active = 0, np.zeros(5, bool)
 
     def _features(self, seg: np.ndarray) -> np.ndarray:
@@ -58,21 +62,24 @@ class FingerPredictor:
             f = np.hstack([f, rich_features(seg - self.base_sig)])
         return f
 
-    def predict(self, window: np.ndarray) -> np.ndarray:
+    def predict(self, window: np.ndarray, dt: float | None = None) -> np.ndarray:
+        """dt: sample time since the previous call (the app passes it, so live matches training and replays
+        behave the same at any speed). Without it the wall clock is used."""
         seg = np.asarray(window, float)[-self.window_samples:]
-        now = time.perf_counter()
+        if dt is None:
+            now = time.perf_counter()
+            dt = 0.1 if self.t_last is None else now - self.t_last
+            self.t_last = now
         if self.base_feat is None:                               # learning the still baseline
-            self.t_first = self.t_first or now
             self.segs.append(seg)
-            if now - self.t_first >= self.baseline_s and len(self.segs) >= 5:
+            self.t_base += dt
+            if self.t_base >= self.baseline_s and len(self.segs) >= 5:
                 self.base_sig = np.median(np.vstack(self.segs), axis=0)
                 self.base_feat = np.median([self._features(s) for s in self.segs], axis=0)
                 self.segs = []
-                self.t_last = now
             return self.pos.copy()
 
-        dt = min(0.2, now - self.t_last)
-        self.t_last = now
+        dt = min(0.2, dt)
         x = (self._features(seg) - self.base_feat)[None, :]
         self.p1 = int(self.m["clf1"].predict(x)[0])
         self.active[:] = False

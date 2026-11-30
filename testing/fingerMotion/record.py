@@ -487,7 +487,8 @@ def main():
                     "115200 baud carries ~230 samples/s, so go above 104 only with a faster --baud (and matching firmware BAUD)")
     ap.add_argument("--baud", type=int, default=115200, help="serial baud; must equal BAUD in the firmware")
     ap.add_argument("--accel-g", type=int, default=4, choices=[2, 4, 8, 16])
-    ap.add_argument("--gyro-dps", type=int, default=500, choices=[125, 245, 500, 1000, 2000])
+    # 1000 = same as the app; 500 clipped on fast wrist rotations (hand takes), see experiments/README.md
+    ap.add_argument("--gyro-dps", type=int, default=1000, choices=[125, 245, 500, 1000, 2000])
     ap.add_argument("--cam", help="webcam index (0, 1, ...) or 'fake': record camera ground truth alongside the IMU")
     sub = ap.add_subparsers(dest="cmd", required=True)
 

@@ -13,10 +13,22 @@ DATA = Path(__file__).parent / "data"
 SETTLE_S = 1.0  # ignore the first second of a recording (filter start-up, hand settling after pressing Enter)
 
 
+def recording_base(csv: Path) -> str:
+    """File name without .csv / .csv.gz (shared recordings are gzip-compressed; pandas reads them directly)."""
+    return csv.name[: -len(".csv.gz")] if csv.name.endswith(".csv.gz") else csv.name[: -len(".csv")]
+
+
+def sidecar(csv: Path, ext: str) -> Path:
+    """The file that belongs to a recording: sidecar(p, '.json'), sidecar(p, '.cam.csv') (plain or .gz)."""
+    p = csv.parent / (recording_base(csv) + ext)
+    gz = p.with_name(p.name + ".gz")
+    return gz if (ext.endswith(".csv") and not p.exists() and gz.exists()) else p
+
+
 class Recording:
     def __init__(self, csv: Path):
         self.path = Path(csv)
-        self.meta = __import__("json").loads(self.path.with_suffix(".json").read_text())
+        self.meta = __import__("json").loads(sidecar(self.path, ".json").read_text())
         self.df = pd.read_csv(self.path)
         d = self.df
         self.t = d["t_s"].to_numpy(float)
@@ -35,7 +47,7 @@ class Recording:
 
     @property
     def name(self) -> str:
-        return self.path.stem
+        return recording_base(self.path)
 
     @property
     def rate_hz(self) -> int:
@@ -60,7 +72,7 @@ class Recording:
         if not self.has_cam:
             return None
         plain = self.df[[f"cam_{f}" for f in FINGERS]].to_numpy(float)
-        raw_path = self.path.with_suffix(".cam.csv")
+        raw_path = sidecar(self.path, ".cam.csv")
         calib = camlib.load_calib(self.subject, self.path.parents[2])
         if not anchor or not raw_path.exists() or calib is None:
             return plain
@@ -99,8 +111,10 @@ Recording.cam_moving = _cam_moving
 
 def load_all(root: Path = DATA, subjects: list[str] | None = None, tags: list[str] | None = None) -> list[Recording]:
     out = []
-    for csv in sorted(Path(root).glob("*/*/*.csv")):
-        if csv.name.endswith(".cam.csv") or not csv.with_suffix(".json").exists():
+    for csv in sorted(Path(root).glob("*/*/*.csv*")):
+        if not csv.name.endswith((".csv", ".csv.gz")) or csv.name.endswith((".cam.csv", ".cam.csv.gz")):
+            continue
+        if not sidecar(csv, ".json").exists():
             continue
         subject, tag = csv.parents[1].name, csv.parent.name
         if (subjects and subject not in subjects) or (tags and tag not in tags):

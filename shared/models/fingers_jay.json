@@ -1,0 +1,17 @@
+{
+  "subject": "jay",
+  "trained": "2026-11-29 16:35",
+  "n_recordings": 70,
+  "n_windows": 11617,
+  "n_features": 88,
+  "fs": 431.5930357791628,
+  "win": 0.5,
+  "hop": 0.1,
+  "rich": true,
+  "published": "2026-11-29 16:46",
+  "scikit_learn": "1.9.1",
+  "python": "3.13.2",
+  "size_mb": 3.6,
+  "note": "baseline: 3-stage gradient boosting, rich features, session main only (one session, webcam labels)",
+  "scores": "analyze.py baseline --cv recording (optimistic, one session): stage1 balanced acc 0.53; which-finger F1 0.48-0.82 (index best), exact set 0.34; amount corr 0.55-0.68, direction 74%"
+}

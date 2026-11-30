@@ -3,12 +3,19 @@
   keys    fake fingers you control from the keyboard, to test the 3D hand without a model
   detect  live version of the fingerMotion event detector (lab06 chain): says WHEN a finger moves, not which one
   model   the teammate's finger model from testing/fingerMotion/live.py (see CONTRACT below)
-  trained models trained on this machine with finger_record.py + train_fingers.py (app/finger_live.py)
+  trained models trained with train_fingers.py (app/finger_live.py), from app/models or shared/models
+
+Interface used by pipeline.Pipeline (all optional except positions/status):
+  feed(block)        every new sample (N, 6), called in the finger worker thread
+  infer(window, dt)  called in the finger worker every 0.1 s of samples, dt = sample time since the last call;
+                     needs `window_samples` (how many samples) and `fs` (the rate they are expected at)
+  positions(w, dt)   called by the renderer every frame; must be cheap (never runs a model)
 """
 from __future__ import annotations
 
+import inspect
 import math
-import time
+import threading
 
 import numpy as np
 from scipy import signal
@@ -72,10 +79,15 @@ class DetectFingers:
         self.a = 1 - math.exp(-1 / (fs * tau_s))
         self.hi, self.lo = hi, lo
         self.on_n, self.off_n = max(1, round(on_s * fs)), max(1, round(off_s * fs))
+        self.lock = threading.RLock()  # feed() runs in the finger worker, reset() in the window's key handler
         self.reset()
 
     def reset(self):
         """Forget the baseline: call while the hand is still (it settles for 1 s, then learns for 1.5 s)."""
+        with self.lock:
+            self._reset()
+
+    def _reset(self):
         self.zi = np.zeros((2, self.sos.shape[0], 2, 3))
         self.hist = np.zeros((2, 2, 3))
         self.e = np.zeros(2)
@@ -89,6 +101,10 @@ class DetectFingers:
         """block: (N, 6) new samples, accel g + gyro deg/s."""
         if len(block) == 0:
             return
+        with self.lock:
+            self._feed(block)
+
+    def _feed(self, block: np.ndarray):
         energies = []
         for k, x in enumerate((block[:, :3], block[:, 3:])):
             xx = np.vstack([self.hist[k], x])
@@ -125,8 +141,9 @@ class DetectFingers:
 
 class ModelFingers:
     """Calls a FingerPredictor on the latest samples: the teammate's (testing/fingerMotion/live.py, source 'model')
-    or the one trained on this machine by train_fingers.py (app/finger_live.py, source 'trained')."""
-    window_s = 1.0  # history kept for the model (it takes the last window_samples, default 0.5 s)
+    or one trained by train_fingers.py (app/finger_live.py, source 'trained'). infer() runs in the pipeline's finger
+    worker; positions() only reads the latest result."""
+    window_s = 0.0
 
     def __init__(self, fs: float, which: str = "model", **kw):
         try:
@@ -139,14 +156,20 @@ class ModelFingers:
         except ImportError as e:
             raise SystemExit(f"Could not load the finger model ({e}).\n\n{CONTRACT}") from None
         self.model = FingerPredictor(fs, **kw)
-        self.need = int(getattr(self.model, "window_samples", round(0.5 * fs)))
+        if which == "trained":  # say which folder the model really came from (app/models or shared/models)
+            self.name = f"trained finger model ({self.model.path.parent.parent.name}/models)"
+        self.fs = float(getattr(self.model, "fs", fs))
+        self.window_samples = int(getattr(self.model, "window_samples", round(0.5 * fs)))
+        self.takes_dt = "dt" in inspect.signature(self.model.predict).parameters
+        self.lock = threading.Lock()  # reset() comes from the window's key handler, infer() from the worker
         self.pos = np.full(5, 0.5)
         self.err = ""
-        self.t_pred = 0.0
 
     def reset(self):
-        if hasattr(self.model, "reset"):
-            self.model.reset()
+        with self.lock:
+            if hasattr(self.model, "reset"):
+                self.model.reset()
+            self.pos = np.full(5, 0.5)
 
     @property
     def on(self) -> bool:
@@ -157,15 +180,17 @@ class ModelFingers:
         """Per-finger 'moving' flags if the model reports them (used to colour each finger)."""
         return getattr(self.model, "active", None)
 
-    def positions(self, window, dt: float) -> np.ndarray:
-        now = time.perf_counter()
-        if window is not None and len(window) >= self.need and now - self.t_pred >= 0.1:   # ~10 calls/s, not every frame
-            self.t_pred = now
+    def infer(self, window: np.ndarray, dt: float):
+        seg = window[-self.window_samples:]
+        with self.lock:
             try:
-                self.pos = np.clip(np.asarray(self.model.predict(window[-self.need:]), float).reshape(5), 0, 1)
+                out = self.model.predict(seg, dt=dt) if self.takes_dt else self.model.predict(seg)
+                self.pos = np.clip(np.asarray(out, float).reshape(5), 0, 1)
                 self.err = ""
             except Exception as e:  # keep the demo alive, show the problem on screen
                 self.err = f"model error: {e}"
+
+    def positions(self, window, dt: float) -> np.ndarray:
         return self.pos.copy()
 
     def status(self) -> str:

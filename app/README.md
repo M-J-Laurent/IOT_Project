@@ -4,27 +4,33 @@ One XIAO MG24 Sense on the back of the hand, running the **fingerMotion firmware
 This folder only *uses* the code in `testing/` and doesn't change it:
 
 ```
-board (fingerMotion firmware, 416 samples/s, gyro ±1000 deg/s)
-   │ USB
-glove.py ──► hand tracker (testing/handMotion/hand_tracker.py)  → hand angle + position
-         └─► finger source (fingers.py)                          → 5 finger values, 0 curled .. 1 open
-                       │
-               glovesense.py live → 3D hand on screen
+board (fingerMotion firmware, 416 samples/s asked, ~432 real, gyro ±1000 deg/s)
+   │ USB, 460800 baud
+glove.py ─► pipeline.py ── reader thread (only reads + timestamps, never waits)
+                 ├─► hand worker   ─► hand tracker (testing/handMotion), every sample      ─► angle + position ┐
+                 └─► finger worker ─► detector (every sample) or model (every 0.1 s of data) ─► 5 fingers      ├─► scene.py
+                                                                                                              ┘     │
+                                                         render_gl.py (GPU window, default) / render_mpl.py ◄───────┘
 ```
+Both paths see the same samples in the same order, tagged with the board's sample number and microsecond clock.
+Each has its own queue (its own copy); only the raw full-rate stream is saved (`--log`), and any lower rate can be
+regenerated with `resample.py`. Why it's built this way, with measurements: [../experiments/README.md](../experiments/README.md).
 
 ## Setup (once)
 1. Arduino IDE: open `testing/fingerMotion/firmware/imu_stream/imu_stream.ino`, board **XIAO MG24 (Sense)**, upload. Close the Serial Monitor.
-2. Terminal, from the repo folder:
-   ```
-   cd app
-   python3 -m venv .venv
-   source .venv/bin/activate          # Windows: .venv\Scripts\activate
-   pip install -r requirements.txt
-   ```
+2. Make the app's own Python environment (needs Python 3.11+):
+   - **Windows:** double-click `app\setup.cmd` (or run it in a terminal)
+   - **Mac/Linux:** `cd app && sh setup.sh`
 
-## Commands (run inside `app/`)
+Then start things with `run.cmd <command>` (Windows) or `./run.sh <command>` (Mac) – no activating needed, e.g.
+`run.cmd live` or `run.cmd --port fake live`. Everywhere below, `python glovesense.py` means the same thing
+(with the venv activated).
+
+## Commands
 | command | what it does |
 |---|---|
+| `python glovesense.py bench --fingers trained` | runs the live view for 20 s and prints/saves pipeline timing (frames/s, latency, lost samples) |
+| `python glovesense.py --port replay:<recording.csv> live --fingers trained` | plays a recording back in real time as if it were the board (`.csv` or `.csv.gz`) – demo and test on real data |
 | `python glovesense.py check` | is the board talking? should end with `RESULT: OK` (board lying still) |
 | `python glovesense.py live` | 3D hand. Hold still 2 s at your side first. Keys: space re-center, 1-5 curl a finger, o open, f fist, r rest, q quit |
 | `python glovesense.py live --fingers detect` | fingers turn red when the finger-motion detector fires (keep the hand itself still) |
@@ -34,7 +40,9 @@ glove.py ──► hand tracker (testing/handMotion/hand_tracker.py)  → hand a
 | `python glovesense.py protractor` | guided 0 / 45 / 90 / 0 deg test -> `results/protractor.md` |
 
 Add `--port fake` to any command to try it without the board. Use `--port /dev/cu.usbmodemXXXX` (Mac) or `--port COM5` (Windows) if auto-detect fails.
-Use `live --left` for a left hand.
+Use `live --left` for a left hand. `live --renderer mpl` uses the old matplotlib window if the GPU one won't start
+(on some drivers, mainly macOS, OpenGL only draws thin lines; the finger joints are drawn as dots so they stay visible).
+Self-checks without a board: `python tests/test_pipeline.py`.
 
 ## Table mode: tracking where the hand goes
 ```
@@ -87,7 +95,20 @@ python glovesense.py live --fingers trained
 Follow the beeps (high beep = start of a rep), always start and end with relaxed fingers. No webcam on a Mac
 (the recorder's camera code is Windows-only), so the labels come from the beeps.
 
-**Using the fingerMotion recordings instead** (e.g. on the PC that recorded them, webcam labels included):
+## Sharing data and models (`../shared/`, committed to git)
+`app/finger_data/`, `app/models/` and `testing/fingerMotion/data/` stay private (gitignored). Publish what's worth
+sharing; recordings are gzip-compressed (a full session is ~20 MB, a model ~4 MB) and load as they are:
+```
+python ../shared/share.py data --subject jay --tags main          # or: --subject you --tags main --from finger_data
+python ../shared/share.py model models/fingers_jay.joblib --note "what it was trained on"
+python ../shared/share.py list
+python train_fingers.py --subject jay --data ../shared/data       # train from the shared recordings
+python glovesense.py live --fingers trained                       # without a local model, the newest shared one is used
+```
+Model files are Python pickles: only load ones from your partner, and they need the same scikit-learn version
+(pinned in `requirements.txt`; the version is also noted in each model's `.json`).
+
+**Using the fingerMotion recordings** (on the PC that recorded them, webcam labels included):
 ```
 python train_fingers.py --subject jay --data ../testing/fingerMotion/data
 python glovesense.py live --fingers trained                        # which finger moves
@@ -106,7 +127,8 @@ class FingerPredictor:
         ...  # window: numpy array (N, 6) = last 0.5 s of samples: aX aY aZ (g), gX gY gZ (deg/s), at fs Hz
         return [thumb, index, middle, ring, pinky]   # each 0 (curled) .. 0.5 (rest) .. 1 (open)
 ```
-It is called about 10 times a second. Until it exists, use `live` (keyboard fingers) or `live --fingers detect`.
+It runs in the pipeline's finger worker every 0.1 s of samples (add a `dt=None` argument to receive the sample time
+since the last call). Until it exists, use `live` (keyboard fingers), `--fingers detect` or `--fingers trained`.
 
 ## Notes
 - Wear the board on the back of the hand with the USB toward the wrist, metal side up OR down - the drawing works out
