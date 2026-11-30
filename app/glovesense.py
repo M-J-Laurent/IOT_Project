@@ -12,7 +12,7 @@ The board runs the fingerMotion firmware. Run everything from this app/ folder:
   python glovesense.py live                          3D hand: hand from the IMU, fingers from the keyboard (fake)
   python glovesense.py live --fingers detect         ... fingers: live finger-motion detector
   python glovesense.py live --fingers model          ... fingers: the trained model (testing/fingerMotion/live.py)
-  python glovesense.py live --fingers trained        ... fingers: models from train_fingers.py / shared/models
+  python glovesense.py live --fingers trained        ... fingers: models from train_fingers.py / shared/<owner>/models
   python glovesense.py bench --fingers trained       time the whole pipeline (add --port fake or replay:<csv>)
 
 Add --port fake to try anything without the board, or --port replay:<recording.csv> to play back real data.

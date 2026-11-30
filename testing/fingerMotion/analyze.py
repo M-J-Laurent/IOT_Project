@@ -293,7 +293,8 @@ def cmd_baseline(args):
 # ============================================================================= main
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--data", help="recordings folder (default: data/ here; ../../shared/data = the shared copies)")
+    ap.add_argument("--data", help="recordings folder (default: data/ here; ../../shared/jayzs/data = one person's shared "
+                                   "copies, ../../shared = everyone's)")
     ap.add_argument("--subject", help="comma list (default: all)")
     ap.add_argument("--tags", help="comma list (default: all)")
     sub = ap.add_subparsers(dest="cmd", required=True)

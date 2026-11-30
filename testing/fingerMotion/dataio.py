@@ -110,8 +110,10 @@ Recording.cam_moving = _cam_moving
 
 
 def load_all(root: Path = DATA, subjects: list[str] | None = None, tags: list[str] | None = None) -> list[Recording]:
+    """root: a data folder (<subject>/<session>/...), or the repo's shared/ folder to search every owner's data."""
     out = []
-    for csv in sorted(Path(root).glob("*/*/*.csv*")):
+    roots = sorted(Path(root).glob("*/data")) or [Path(root)]
+    for csv in sorted(c for r in roots for c in r.glob("*/*/*.csv*")):
         if not csv.name.endswith((".csv", ".csv.gz")) or csv.name.endswith((".cam.csv", ".cam.csv.gz")):
             continue
         if not sidecar(csv, ".json").exists():

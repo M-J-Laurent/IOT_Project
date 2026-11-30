@@ -2,7 +2,7 @@
 """Experiment 02: where does the compute go, and which renderer should the live view use?
 
 Runs the real app (`glovesense.py bench`) on a replayed recording with the trained finger model, once per renderer,
-and times the model calls on their own. Needs a trained model (app/models or shared/models) and recordings.
+and times the model calls on their own. Needs a trained model (app/models or shared/<owner>/models) and recordings.
 
     app/.venv/Scripts/python experiments/02_pipeline_and_renderer/run.py [--seconds 20] [--csv recording.csv[.gz]]
 (a window opens for each run - leave it visible and don't cover it, or the GPU may skip frames)
@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT / "app"))
 
 
 def default_recording() -> Path:
-    for data in (ROOT / "testing" / "fingerMotion" / "data", ROOT / "shared" / "data"):
+    for data in (ROOT / "testing" / "fingerMotion" / "data", *sorted((ROOT / "shared").glob("*/data"))):
         found = sorted(p for p in data.glob("*/main/*_index_p50-0-50_x10_slow_*.csv*") if ".cam." not in p.name)
         if found:
             return found[0]

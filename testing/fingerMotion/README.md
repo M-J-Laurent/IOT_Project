@@ -60,8 +60,8 @@ python record.py --cam 0 session single --subject jay      # same as before, now
 
 ## Sharing and the combined app
 The live app (hand + fingers) is in [`app/`](../../app/README.md). To share recordings with your partner, publish them
-into [`shared/`](../../shared/share.py) (`python shared/share.py data --subject jay --tags main`, from the repo root);
-`analyze.py --data ../../shared/data ...` reads those copies. Experiment results and decisions: [`experiments/`](../../experiments/README.md).
+into your folder in [`shared/`](../../shared/README.md) (`python shared/share.py data --owner jayzs --subject jay --tags main`,
+from the repo root); `analyze.py --data ../../shared/jayzs/data ...` reads those copies. Experiment results and decisions: [`experiments/`](../../experiments/README.md).
 The gyro default is now ±1000 deg/s (same as the app; ±500 clipped on fast wrist rotations).
 
 ## Analysis tools (`analyze.py`)

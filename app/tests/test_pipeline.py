@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 """Self-checks for the merged data path. No board needed.
-    python tests/test_pipeline.py            (uses testing/fingerMotion/data or shared/data if there are recordings)
+    python tests/test_pipeline.py            (uses testing/fingerMotion/data or shared/ if there are recordings)
 """
 from __future__ import annotations
 
@@ -106,7 +106,7 @@ def test_live_matches_offline():
     from finger_live import FingerPredictor, latest_model
 
     recs = []
-    for data in (ROOT / "testing" / "fingerMotion" / "data", ROOT / "shared" / "data"):
+    for data in (ROOT / "testing" / "fingerMotion" / "data", ROOT / "shared"):
         recs = [r for r in load_all(data) if r.rate_hz == 416 and r.kind == "finger"] if data.exists() else []
         if recs:
             break

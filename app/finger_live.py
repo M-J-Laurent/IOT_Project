@@ -12,6 +12,7 @@ mode "integrate": stage 3's position change over a 0.5 s window is applied as a 
 """
 from __future__ import annotations
 
+import json
 import time
 from pathlib import Path
 
@@ -21,17 +22,25 @@ import glove  # noqa: F401
 from features import band_edges, rich_features, window_features
 
 MODELS = Path(__file__).resolve().parent / "models"                 # your local models (gitignored)
-SHARED_MODELS = Path(__file__).resolve().parents[1] / "shared" / "models"  # committed, shared with your partner
+SHARED = Path(__file__).resolve().parents[1] / "shared"  # committed: shared/<owner>/models/
 LABELS = {0: "still", 1: "FINGER", 2: "other motion"}
 
 
+def _published(model: Path) -> str:
+    """When a shared model was published (from its .json; file times mean nothing after a git checkout)."""
+    meta = model.with_suffix(".json")
+    return json.loads(meta.read_text()).get("published", "") if meta.exists() else ""
+
+
 def latest_model() -> Path:
-    """Newest local model; if you have none, the newest shared one."""
-    for folder in (MODELS, SHARED_MODELS):
-        files = sorted(folder.glob("fingers_*.joblib"), key=lambda p: p.stat().st_mtime)
-        if files:
-            return files[-1]
-    raise SystemExit("No trained finger model in app/models/ or shared/models/. "
+    """Newest local model; if you have none, the most recently published shared one (anyone's)."""
+    local = sorted(MODELS.glob("fingers_*.joblib"), key=lambda p: p.stat().st_mtime)
+    if local:
+        return local[-1]
+    shared = sorted(SHARED.glob("*/models/fingers_*.joblib"), key=_published)
+    if shared:
+        return shared[-1]
+    raise SystemExit("No trained finger model in app/models/ or shared/<owner>/models/. "
                      "Run: python train_fingers.py --subject <you>")
 
 

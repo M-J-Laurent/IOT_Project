@@ -3,7 +3,7 @@
   keys    fake fingers you control from the keyboard, to test the 3D hand without a model
   detect  live version of the fingerMotion event detector (lab06 chain): says WHEN a finger moves, not which one
   model   the teammate's finger model from testing/fingerMotion/live.py (see CONTRACT below)
-  trained models trained with train_fingers.py (app/finger_live.py), from app/models or shared/models
+  trained models trained with train_fingers.py (app/finger_live.py), from app/models or shared/<owner>/models
 
 Interface used by pipeline.Pipeline (all optional except positions/status):
   feed(block)        every new sample (N, 6), called in the finger worker thread
@@ -156,7 +156,7 @@ class ModelFingers:
         except ImportError as e:
             raise SystemExit(f"Could not load the finger model ({e}).\n\n{CONTRACT}") from None
         self.model = FingerPredictor(fs, **kw)
-        if which == "trained":  # say which folder the model really came from (app/models or shared/models)
+        if which == "trained":  # say which folder the model really came from (app/models or shared/<owner>/models)
             self.name = f"trained finger model ({self.model.path.parent.parent.name}/models)"
         self.fs = float(getattr(self.model, "fs", fs))
         self.window_samples = int(getattr(self.model, "window_samples", round(0.5 * fs)))

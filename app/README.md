@@ -97,13 +97,14 @@ Follow the beeps (high beep = start of a rep), always start and end with relaxed
 
 ## Sharing data and models (`../shared/`, committed to git)
 `app/finger_data/`, `app/models/` and `testing/fingerMotion/data/` stay private (gitignored). Publish what's worth
-sharing; recordings are gzip-compressed (a full session is ~20 MB, a model ~4 MB) and load as they are:
+sharing into **your own folder** (`shared/jayzs/` or `shared/gavin/`, details in [../shared/README.md](../shared/README.md));
+recordings are gzip-compressed (a full session is ~20 MB, a model ~4 MB) and load as they are:
 ```
-python ../shared/share.py data --subject jay --tags main          # or: --subject you --tags main --from finger_data
-python ../shared/share.py model models/fingers_jay.joblib --note "what it was trained on"
+python ../shared/share.py data --owner gavin --subject gavin --tags main --from finger_data
+python ../shared/share.py model --owner gavin models/fingers_gavin.joblib --note "what it was trained on"
 python ../shared/share.py list
-python train_fingers.py --subject jay --data ../shared/data       # train from the shared recordings
-python glovesense.py live --fingers trained                       # without a local model, the newest shared one is used
+python train_fingers.py --subject jay --data ../shared/jayzs/data   # train from your partner's shared recordings
+python glovesense.py live --fingers trained                         # no local model -> latest published shared one
 ```
 Model files are Python pickles: only load ones from your partner, and they need the same scikit-learn version
 (pinned in `requirements.txt`; the version is also noted in each model's `.json`).
