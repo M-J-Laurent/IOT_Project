@@ -15,6 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
+from scipy import signal
 
 from dataio import Recording
 from labels import FINGERS
@@ -77,6 +78,38 @@ def shape_features(seg: np.ndarray, base: np.ndarray) -> np.ndarray:
     return np.array(out)
 
 
+# "history" features (experiments/12_overnight): how the six axes move TOGETHER, per frequency band, over the last 1.5 s
+HIST_S = 1.5
+HIST_BUFFER_S = 3.0      # what a live predictor must keep: the filters need a run-up before the 1.5 s that is used
+COV_BANDS = ((1, 4), (4, 10), (10, 25), (25, 50), (50, 100), (100, 190))
+LAG_BANDS = ((1, 8), (8, 35), (35, 190))
+LAGS = (4, 12)           # samples (about 9 and 28 ms): keeps which axis leads which
+
+
+def history_features(sig: np.ndarray, fs: float, ends) -> np.ndarray:
+    """For each window end index: log of the covariance matrix of the band-passed axes over the HIST_S before it.
+    6 bands x 21 numbers, plus 3 bands x 171 numbers with time-lagged copies of the axes = 639. Causal filters only, so
+    a live predictor gets the same values from its last HIST_BUFFER_S seconds. sig: (n, 6) accel g, gyro deg/s."""
+    x = (sig - sig[:1]) * np.r_[np.full(3, 1.0), np.full(3, 0.01)]
+    out = []
+    for bands, lags in ((COV_BANDS, ()), (LAG_BANDS, LAGS)):
+        for lo, hi in bands:
+            sos = signal.butter(2, (lo, min(hi, 0.45 * fs)), "bandpass", fs=fs, output="sos")
+            y = signal.sosfilt(sos, x, axis=0)
+            if lags:
+                y = np.hstack([y] + [np.vstack([np.zeros((k, y.shape[1])), y[:-k]]) for k in lags])
+            d = y.shape[1]
+            iu = np.triu_indices(d)
+            weight = np.where(iu[0] == iu[1], 1.0, np.sqrt(2.0))
+            rows = []
+            for b in ends:
+                a = max(0, b - int(HIST_S * fs))
+                w, V = np.linalg.eigh(np.cov(y[a:b].T) + 1e-9 * np.eye(d))
+                rows.append(((V * np.log(np.maximum(w, 1e-12))) @ V.T)[iu] * weight)
+            out.append(np.array(rows))
+    return np.hstack(out)
+
+
 @dataclass
 class Dataset:
     X: np.ndarray
@@ -91,7 +124,8 @@ class Dataset:
 
 
 def build_dataset(recs: list[Recording], win_s: float = 0.5, hop_s: float = 0.1, labels: str = "nominal",
-                  lag_s: float = 0.15, anchor: bool = True, rich: bool = False, shape: bool = False) -> Dataset:
+                  lag_s: float = 0.15, anchor: bool = True, rich: bool = False, shape: bool = False,
+                  history: bool = False) -> Dataset:
     cols: dict[str, list] = {k: [] for k in ("X", "y1", "A", "D", "P0", "rec", "tag", "subject")}
     for k, r in enumerate(recs):
         fs, L, hop = r.fs, int(round(win_s * r.fs)), max(1, int(round(hop_s * r.fs)))
@@ -107,6 +141,8 @@ def build_dataset(recs: list[Recording], win_s: float = 0.5, hop_s: float = 0.1,
             feats = np.hstack([feats, np.array([rich_features(sb[s:s + L]) for s in starts])])
         if shape:
             feats = np.hstack([feats, np.array([shape_features(sig[s:s + L], base) for s in starts])])
+        if history:
+            feats = np.hstack([feats, history_features(sig, fs, starts + L)])
         still = np.array([r.rest_mask[s:s + L].all() for s in starts])
         if still.sum() >= 3:
             feats = feats - np.median(feats[still], axis=0)  # (signed features: baseline already removed; this just re-centres)

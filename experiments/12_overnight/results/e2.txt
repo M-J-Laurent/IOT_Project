@@ -1,0 +1,12 @@
+features ready: cov clean
+features ready: cov rot
+features ready: rocket clean
+features ready: rocket rot
+config                                                 top1  take     f1 exact moved handFP stillFP top1rot  f1rot   top1 per session
+cov only                                              0.539  0.68  0.495  0.42  0.82   0.71    0.32   0.512  0.473   {'main': 0.454, 'day2': 0.61, 'day3': 0.553}
+rocket only                                           0.339  0.41  0.337  0.27  0.82   0.64    0.32   0.337  0.330   {'main': 0.285, 'day2': 0.349, 'day3': 0.382}
+current + cov                                         0.574  0.69  0.515  0.48  0.84   0.45    0.29   0.528  0.491   {'main': 0.506, 'day2': 0.631, 'day3': 0.587}
+current + rocket                                      0.436  0.58  0.427  0.36  0.84   0.43    0.29   0.411  0.401   {'main': 0.32, 'day2': 0.455, 'day3': 0.534}
+current + cov + rocket                                0.545  0.68  0.495  0.45  0.84   0.45    0.30   0.502  0.467   {'main': 0.431, 'day2': 0.597, 'day3': 0.606}
+signed + shape + cov                                  0.573  0.65  0.523  0.48  0.84   0.46    0.29   0.523  0.494   {'main': 0.511, 'day2': 0.62, 'day3': 0.589}
+signed + cov + rocket                                 0.513  0.62  0.474  0.42  0.83   0.56    0.30   0.480  0.448   {'main': 0.401, 'day2': 0.571, 'day3': 0.567}

@@ -71,7 +71,7 @@ def cmd_model(a):
     out = SHARED / a.owner / "models" / (a.name or src.name)
     out.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(src, out)
-    meta = {k: m.get(k) for k in ("subject", "trained", "n_recordings", "n_windows", "n_features", "fs", "win", "hop", "rich", "model", "shape", "pick_one")}
+    meta = {k: m.get(k) for k in ("subject", "trained", "n_recordings", "n_windows", "n_features", "fs", "win", "hop", "rich", "model", "shape", "pick_one", "history")}
     meta.update(owner=a.owner, published=time.strftime("%Y-%m-%d %H:%M"), scikit_learn=sklearn.__version__,
                 python=sys.version.split()[0], size_mb=round(out.stat().st_size / 1e6, 2), note=a.note, scores=a.score)
     out.with_suffix(".json").write_text(json.dumps(meta, indent=2))

@@ -1,0 +1,11 @@
+config                                                 top1  take     f1 exact moved handFP stillFP top1rot  f1rot   top1 per session
+E LDA shrinkage                                      onset 0.479 |  0.553  0.67  0.508  0.34  0.84   0.41    0.28   0.539  0.489   {'main': 0.599, 'day2': 0.567, 'day3': 0.492}
+E small neural net (MLP)                             onset 0.568 |  0.662  0.76  0.543  0.41  0.84   0.41    0.28   0.651  0.543   {'main': 0.679, 'day2': 0.687, 'day3': 0.62}
+E logistic C=0.003                                   onset 0.564 |  0.687  0.84  0.558  0.41  0.84   0.41    0.28   0.683  0.549   {'main': 0.693, 'day2': 0.715, 'day3': 0.654}
+E logistic C=0.03                                    onset 0.549 |  0.656  0.80  0.557  0.37  0.84   0.41    0.28   0.649  0.543   {'main': 0.685, 'day2': 0.679, 'day3': 0.604}
+E et 100,5,sqrt (reference)                          onset 0.584 |  0.661  0.72  0.557  0.49  0.84   0.41    0.28   0.628  0.532   {'main': 0.564, 'day2': 0.716, 'day3': 0.703}
+E gradient boosting 150                              onset 0.529 |  0.621  0.69  0.551  0.46  0.84   0.41    0.28   0.590  0.531   {'main': 0.635, 'day2': 0.697, 'day3': 0.53}
+E SVM rbf (every 2nd window)                         onset 0.553 |  0.632  0.76  0.531  0.41  0.84   0.43    0.28   0.594  0.509   {'main': 0.618, 'day2': 0.675, 'day3': 0.602}
+E et 300 trees, leaf 3                               onset 0.596 |  0.678  0.73  0.566  0.51  0.84   0.41    0.28   0.644  0.539   {'main': 0.57, 'day2': 0.739, 'day3': 0.727}
+E et max_features 0.2                                onset 0.567 |  0.657  0.71  0.558  0.50  0.84   0.41    0.28   0.622  0.532   {'main': 0.587, 'day2': 0.716, 'day3': 0.668}
+E random forest                                      onset 0.600 |  0.660  0.76  0.572  0.50  0.84   0.41    0.28   0.621  0.539   {'main': 0.569, 'day2': 0.717, 'day3': 0.692}

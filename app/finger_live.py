@@ -21,7 +21,8 @@ from pathlib import Path
 import numpy as np
 
 import glove  # noqa: F401
-from features import band_edges, rich_features, shape_features, window_features
+from features import (HIST_BUFFER_S, band_edges, history_features, rich_features, shape_features,
+                      window_features)
 
 MODELS = Path(__file__).resolve().parent / "models"                 # your local models (gitignored)
 SHARED = Path(__file__).resolve().parents[1] / "shared"  # committed: shared/<owner>/models/
@@ -67,6 +68,9 @@ def decide(m: dict, x: np.ndarray, min_conf: float = 0.0) -> tuple[int, np.ndarr
     With m["pick_one"], a window judged "finger" always names at least the most likely finger: five independent yes/no
     models otherwise often all said no (experiments/07_model_changes)."""
     first = m["clf1"]
+    full = x
+    if m.get("stage1_features"):                    # models with extra "which finger" features: stage 1 doesn't see them
+        x = full[:, :m["stage1_features"]]
     p1 = int(first.classes_[probabilities(first, x).argmax()]) if m.get("pick_one") else int(first.predict(x)[0])
     active = np.zeros(5, bool)
     if p1 == 1 and min_conf > 0 and probabilities(first, x)[list(first.classes_).index(1)] <= min_conf:
@@ -77,7 +81,14 @@ def decide(m: dict, x: np.ndarray, min_conf: float = 0.0) -> tuple[int, np.ndarr
         for j, c in enumerate(m["clf2"]):
             active[j] = c is not None and c.predict(x)[0] == 1
         return p1, active
-    prob = np.array([probabilities(c, x)[1] if c is not None else -1.0 for c in m["clf2"]])
+    xf = full[:, m["finger_features_from"]:] if m.get("finger_features_from") else x
+
+    def finger_probability(c):                      # a list = several models whose probabilities are averaged
+        if c is None:
+            return -1.0
+        return float(np.mean([probabilities(one, xf)[1] for one in (c if isinstance(c, list) else [c])]))
+
+    prob = np.array([finger_probability(c) for c in m["clf2"]])
     active = prob > 0.5
     if not active.any() and prob.max() >= 0:
         active[prob.argmax()] = True
@@ -100,6 +111,7 @@ class FingerPredictor:
 
     def reset(self):
         self.segs = []
+        self.buffer = None      # last HIST_BUFFER_S seconds of samples, for models with history features
         self.t_settle = 0.0     # sample time skipped while the hand settles
         self.t_base = 0.0       # sample time collected for the still baseline
         self.base_sig = self.base_feat = None
@@ -107,12 +119,15 @@ class FingerPredictor:
         self.t_last = None      # wall clock, only used when the caller doesn't pass dt
         self.p1, self.active = 0, np.zeros(5, bool)
 
-    def _features(self, seg: np.ndarray) -> np.ndarray:
+    def _features(self, seg: np.ndarray, hist: np.ndarray | None = None) -> np.ndarray:
         f = window_features(seg, self.fs, self.edges)
         if self.m["rich"]:
             f = np.hstack([f, rich_features(seg - self.base_sig)])
         if self.m.get("shape"):
             f = np.hstack([f, shape_features(seg, self.base_sig)])
+        if self.m.get("history"):
+            hist = self.buffer if hist is None else hist
+            f = np.hstack([f, history_features(hist, self.fs, [len(hist)])[0]])
         return f
 
     def predict(self, window: np.ndarray, dt: float | None = None) -> np.ndarray:
@@ -123,16 +138,22 @@ class FingerPredictor:
             now = time.perf_counter()
             dt = 0.1 if self.t_last is None else now - self.t_last
             self.t_last = now
+        if self.m.get("history"):          # grow our own history: append only the samples that are new since last time
+            if self.buffer is None:
+                self.buffer = seg.copy()
+            else:
+                new = min(len(seg), max(1, int(round(dt * self.fs))))
+                self.buffer = np.vstack([self.buffer, seg[-new:]])[-int(HIST_BUFFER_S * self.fs):]
         if self.base_feat is None:                               # learning the still baseline
             if self.t_settle + dt <= self.settle_s:              # hand still settling: don't learn from this
                 self.t_settle += dt
                 return self.pos.copy()
             self.t_settle = self.settle_s
-            self.segs.append(seg)
+            self.segs.append((seg, self.buffer))
             self.t_base += dt
             if self.t_base >= self.baseline_s and len(self.segs) >= 5:
-                self.base_sig = np.median(np.vstack(self.segs), axis=0)
-                self.base_feat = np.median([self._features(s) for s in self.segs], axis=0)
+                self.base_sig = np.median(np.vstack([s for s, _ in self.segs]), axis=0)
+                self.base_feat = np.median([self._features(s, h) for s, h in self.segs], axis=0)
                 self.segs = []
             return self.pos.copy()
 

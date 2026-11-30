@@ -1,0 +1,24 @@
+features ready: band clean
+features ready: band rot
+features ready: signed clean
+features ready: signed rot
+features ready: shape clean
+features ready: shape rot
+features ready: signed_nomean clean
+features ready: signed_nomean rot
+features ready: signed_rel clean
+features ready: signed_rel rot
+features ready: signed_hp clean
+features ready: signed_hp rot
+features ready: signed_trail clean
+features ready: signed_trail rot
+config                                                 top1  take     f1 exact moved handFP stillFP top1rot  f1rot   top1 per session
+current (seed 0)                                      0.479  0.60  0.473  0.41  0.84   0.41    0.28   0.435  0.434   {'main': 0.368, 'day2': 0.495, 'day3': 0.574}
+current (seed 1)                                      0.471  0.60  0.467  0.40  0.84   0.41    0.27   0.433  0.434   {'main': 0.362, 'day2': 0.49, 'day3': 0.562}
+current (seed 2)                                      0.471  0.56  0.464  0.40  0.84   0.40    0.28   0.429  0.431   {'main': 0.37, 'day2': 0.493, 'day3': 0.551}
+no gravity-mean features                              0.461  0.63  0.455  0.39  0.84   0.41    0.28   0.432  0.431   {'main': 0.368, 'day2': 0.496, 'day3': 0.52}
+only std+correlations of signed                       0.460  0.65  0.459  0.39  0.84   0.42    0.27   0.421  0.428   {'main': 0.359, 'day2': 0.495, 'day3': 0.525}
+signed from high-passed signal                        0.463  0.60  0.460  0.39  0.84   0.41    0.28   0.432  0.437   {'main': 0.361, 'day2': 0.505, 'day3': 0.522}
+signed vs trailing 3 s median                         0.466  0.66  0.464  0.40  0.84   0.42    0.27   0.422  0.429   {'main': 0.364, 'day2': 0.496, 'day3': 0.539}
+band + shape only                                     0.415  0.57  0.435  0.35  0.84   0.43    0.28   0.385  0.405   {'main': 0.361, 'day2': 0.414, 'day3': 0.471}
+band only                                             0.394  0.56  0.396  0.31  0.82   0.64    0.32   0.371  0.379   {'main': 0.338, 'day2': 0.416, 'day3': 0.428}

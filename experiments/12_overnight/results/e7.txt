@@ -1,0 +1,11 @@
+config                                                 top1  take     f1 exact moved handFP stillFP top1rot  f1rot   top1 per session
+features ready: covlag_h1.5 aug1
+features ready: covlag_h1.5 aug2
+E logistic C=0.001                                   onset 0.562 |  0.687  0.79  0.551  0.42  0.84   0.41    0.28   0.688  0.546   {'main': 0.693, 'day2': 0.714, 'day3': 0.653}
+E avg ET + logistic                                  onset 0.596 |  0.705  0.80  0.574  0.48  0.84   0.41    0.28   0.686  0.558   {'main': 0.676, 'day2': 0.76, 'day3': 0.678}
+cov only (1.5 s + lag) logistic                      onset 0.572 |  0.685  0.83  0.556  0.40  0.84   0.41    0.28   0.679  0.546   {'main': 0.692, 'day2': 0.707, 'day3': 0.656}
+E logistic, rotation aug x2                          onset 0.597 |  0.693  0.82  0.563  0.41  0.84   0.40    0.27   0.679  0.550   {'main': 0.674, 'day2': 0.714, 'day3': 0.691}
+E avg ET + logistic + MLP                            onset 0.581 |  0.690  0.80  0.578  0.47  0.84   0.41    0.28   0.689  0.571   {'main': 0.686, 'day2': 0.741, 'day3': 0.643}
+H avg ET + logistic (with band+signed too)           onset 0.600 |  0.710  0.80  0.579  0.50  0.84   0.41    0.28   0.693  0.568   {'main': 0.687, 'day2': 0.759, 'day3': 0.683}
+E avg ET300 + logistic                               onset 0.591 |  0.708  0.82  0.576  0.48  0.84   0.41    0.28   0.687  0.563   {'main': 0.682, 'day2': 0.761, 'day3': 0.68}
+E avg ET + logistic, rotation aug x2                 onset 0.608 |  0.706  0.83  0.582  0.48  0.84   0.40    0.27   0.690  0.568   {'main': 0.658, 'day2': 0.753, 'day3': 0.707}

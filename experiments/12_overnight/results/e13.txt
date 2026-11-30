@@ -1,0 +1,14 @@
+N1 24ep rot45 w1.5                             top1 0.797 onset 0.720 take 0.91 f1 0.708 exact 0.68 moved 0.84 hand 0.32 still 0.31  {'main': 0.76, 'day2': 0.854, 'day3': 0.777}  [109s]
+N1 24ep rot45 w1.5 | blend                     top1 0.822 onset 0.731 take 0.96 f1 0.716 exact 0.69 moved 0.84 hand 0.32 still 0.31  {'main': 0.788, 'day2': 0.87, 'day3': 0.808}  [109s]
+N2 N1 hist2.5                                  top1 0.817 onset 0.689 take 0.91 f1 0.708 exact 0.68 moved 0.84 hand 0.32 still 0.31  {'main': 0.775, 'day2': 0.875, 'day3': 0.8}  [173s]
+N2 N1 hist2.5 | blend                          top1 0.838 onset 0.699 take 0.92 f1 0.717 exact 0.69 moved 0.84 hand 0.32 still 0.31  {'main': 0.8, 'day2': 0.896, 'day3': 0.816}  [173s]
+N3 N1 still-level input                        top1 0.762 onset 0.670 take 0.92 f1 0.694 exact 0.65 moved 0.84 hand 0.32 still 0.31  {'main': 0.719, 'day2': 0.795, 'day3': 0.773}  [106s]
+N3 N1 still-level input | blend                top1 0.808 onset 0.708 take 0.96 f1 0.704 exact 0.68 moved 0.84 hand 0.32 still 0.31  {'main': 0.779, 'day2': 0.846, 'day3': 0.8}  [106s]
+N4 N1 time mask 0.2                            top1 0.799 onset 0.683 take 0.93 f1 0.715 exact 0.68 moved 0.84 hand 0.32 still 0.31  {'main': 0.744, 'day2': 0.864, 'day3': 0.79}  [109s]
+N4 N1 time mask 0.2 | blend                    top1 0.817 onset 0.689 take 0.93 f1 0.715 exact 0.69 moved 0.84 hand 0.32 still 0.31  {'main': 0.778, 'day2': 0.871, 'day3': 0.802}  [109s]
+N5 N1 40 epochs                                top1 0.801 onset 0.688 take 0.94 f1 0.723 exact 0.69 moved 0.84 hand 0.32 still 0.31  {'main': 0.756, 'day2': 0.85, 'day3': 0.797}  [178s]
+N5 N1 40 epochs | blend                        top1 0.826 onset 0.713 take 0.96 f1 0.729 exact 0.70 moved 0.84 hand 0.32 still 0.31  {'main': 0.785, 'day2': 0.864, 'day3': 0.828}  [178s]
+avg N1+N3                                      top1 0.796 onset 0.708 take 0.92 f1 0.715 exact 0.68  {'main': 0.758, 'day2': 0.845, 'day3': 0.784}
+avg N1+N3 + ET/logistic                        top1 0.813 onset 0.723 take 0.95 f1 0.718 exact 0.70  {'main': 0.777, 'day2': 0.871, 'day3': 0.792}
+avg N1+N2+N3                                   top1 0.828 onset 0.709 take 0.91 f1 0.726 exact 0.70  {'main': 0.785, 'day2': 0.884, 'day3': 0.814}
+avg N1+N2+N3 + ET/logistic                     top1 0.842 onset 0.714 take 0.95 f1 0.730 exact 0.71  {'main': 0.803, 'day2': 0.896, 'day3': 0.828}

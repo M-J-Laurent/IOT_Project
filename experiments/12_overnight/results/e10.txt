@@ -1,0 +1,7 @@
+config                                                 top1  take     f1 exact moved handFP stillFP top1rot  f1rot   top1 per session
+new, finger-only averaging + smooth-3                onset 0.557 |  0.702  0.80  0.568  0.48  0.84   0.41    0.28   0.687  0.561   {'main': 0.68, 'day2': 0.762, 'day3': 0.665}
+new, finger-only averaging + smooth-5                onset 0.538 |  0.704  0.80  0.563  0.48  0.84   0.41    0.28   0.687  0.559   {'main': 0.686, 'day2': 0.766, 'day3': 0.66}
+new, finger-only averaging + smooth-10               onset 0.522 |  0.706  0.80  0.562  0.48  0.84   0.41    0.28   0.690  0.561   {'main': 0.691, 'day2': 0.771, 'day3': 0.657}
+new, never train on main (old range/timing)          onset 0.459 |  0.553  0.62  0.512  0.35  0.83   0.43    0.25   0.542  0.489   {'main': 0.676, 'day2': 0.396, 'day3': 0.586}
+new, never train on day4/day5 (hand sets)            onset 0.570 |  0.698  0.79  0.588  0.51  0.83   0.39    0.32   0.676  0.567   {'main': 0.714, 'day2': 0.744, 'day3': 0.634}
+new, never train on day3                             onset 0.562 |  0.656  0.73  0.564  0.43  0.84   0.41    0.25   0.631  0.548   {'main': 0.641, 'day2': 0.648, 'day3': 0.678}

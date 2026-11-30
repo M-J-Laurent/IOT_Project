@@ -1,0 +1,30 @@
+features ready: cov_h0.75 clean
+features ready: cov_h0.75 rot
+features ready: cov_h1.5 clean
+features ready: cov_h1.5 rot
+features ready: cov_h2 clean
+features ready: cov_h2 rot
+features ready: cov_h3 clean
+features ready: cov_h3 rot
+features ready: cov8_h1 clean
+features ready: cov8_h1 rot
+features ready: cov8_h1.5 clean
+features ready: cov8_h1.5 rot
+features ready: covlag_h1 clean
+features ready: covlag_h1 rot
+features ready: covlag_h1.5 clean
+features ready: covlag_h1.5 rot
+config                                                 top1  take     f1 exact moved handFP stillFP top1rot  f1rot   top1 per session
+current + cov_h0.75                                   0.608  0.68  0.532  0.51  0.84   0.46    0.30   0.561  0.505   {'main': 0.525, 'day2': 0.653, 'day3': 0.645}
+current + cov_h1.5                                    0.648  0.73  0.557  0.52  0.84   0.48    0.30   0.575  0.504   {'main': 0.556, 'day2': 0.669, 'day3': 0.719}
+current + cov_h2                                      0.629  0.70  0.545  0.51  0.84   0.49    0.32   0.546  0.485   {'main': 0.549, 'day2': 0.658, 'day3': 0.68}
+current + cov_h3                                      0.636  0.72  0.551  0.51  0.84   0.50    0.33   0.576  0.513   {'main': 0.581, 'day2': 0.66, 'day3': 0.666}
+current + cov8_h1                                     0.624  0.76  0.540  0.50  0.83   0.47    0.33   0.583  0.516   {'main': 0.522, 'day2': 0.689, 'day3': 0.661}
+current + cov8_h1.5                                   0.636  0.72  0.544  0.51  0.84   0.48    0.31   0.583  0.506   {'main': 0.542, 'day2': 0.674, 'day3': 0.691}
+current + covlag_h1                                   0.632  0.71  0.537  0.50  0.83   0.53    0.37   0.609  0.522   {'main': 0.539, 'day2': 0.691, 'day3': 0.666}
+current + covlag_h1.5                                 0.655  0.75  0.556  0.52  0.83   0.51    0.36   0.632  0.540   {'main': 0.575, 'day2': 0.706, 'day3': 0.682}
+signed + shape + cov_long                             0.616  0.74  0.533  0.50  0.82   0.55    0.38   0.563  0.506   {'main': 0.525, 'day2': 0.643, 'day3': 0.682}
+shape + cov_long                                      0.627  0.74  0.542  0.51  0.82   0.56    0.40   0.582  0.510   {'main': 0.525, 'day2': 0.675, 'day3': 0.68}
+signed + cov_long                                     0.594  0.69  0.511  0.48  0.81   0.66    0.46   0.545  0.487   {'main': 0.513, 'day2': 0.657, 'day3': 0.611}
+signed + shape + cov8_h1 + covlag_h1                  0.633  0.72  0.534  0.51  0.82   0.56    0.45   0.608  0.522   {'main': 0.538, 'day2': 0.706, 'day3': 0.656}
+current + cov8_h1 + covlag_h1                         0.627  0.72  0.532  0.49  0.83   0.52    0.39   0.614  0.523   {'main': 0.535, 'day2': 0.703, 'day3': 0.641}

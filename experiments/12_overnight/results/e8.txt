@@ -1,0 +1,16 @@
+config                                                 top1  take     f1 exact moved handFP stillFP top1rot  f1rot   top1 per session
+current                                              onset 0.458 |  0.479  0.60  0.473  0.41  0.84   0.41    0.28   0.435  0.434   {'main': 0.368, 'day2': 0.495, 'day3': 0.574}
+current + smooth3                                    onset 0.455 |  0.499  0.60  0.478  0.43  0.82   0.41    0.35   0.449  0.434   {'main': 0.37, 'day2': 0.514, 'day3': 0.612}
+current + smooth5                                    onset 0.441 |  0.508  0.60  0.474  0.43  0.81   0.42    0.44   0.461  0.432   {'main': 0.368, 'day2': 0.526, 'day3': 0.631}
+current + smooth10                                   onset 0.434 |  0.536  0.61  0.479  0.46  0.81   0.41    0.54   0.483  0.436   {'main': 0.375, 'day2': 0.569, 'day3': 0.664}
+current + smooth20                                   onset 0.440 |  0.556  0.65  0.483  0.49  0.81   0.38    0.62   0.502  0.442   {'main': 0.385, 'day2': 0.588, 'day3': 0.694}
+E avg ET + logistic                                  onset 0.596 |  0.705  0.80  0.574  0.48  0.84   0.41    0.28   0.686  0.558   {'main': 0.676, 'day2': 0.76, 'day3': 0.678}
+E avg ET + logistic + smooth3                        onset 0.557 |  0.702  0.80  0.562  0.48  0.82   0.41    0.35   0.687  0.555   {'main': 0.68, 'day2': 0.762, 'day3': 0.665}
+E avg ET + logistic + smooth5                        onset 0.538 |  0.704  0.80  0.551  0.48  0.81   0.42    0.44   0.687  0.547   {'main': 0.686, 'day2': 0.766, 'day3': 0.66}
+E avg ET + logistic + smooth10                       onset 0.522 |  0.706  0.80  0.549  0.51  0.81   0.41    0.54   0.690  0.550   {'main': 0.691, 'day2': 0.771, 'day3': 0.657}
+E avg ET + logistic + smooth20                       onset 0.520 |  0.706  0.79  0.549  0.53  0.81   0.38    0.62   0.692  0.549   {'main': 0.71, 'day2': 0.767, 'day3': 0.641}
+E avg ET + logistic aug2                             onset 0.608 |  0.706  0.83  0.582  0.48  0.84   0.40    0.27   0.690  0.568   {'main': 0.658, 'day2': 0.753, 'day3': 0.707}
+E avg ET + logistic aug2 + smooth3                   onset 0.565 |  0.707  0.82  0.572  0.48  0.82   0.39    0.35   0.691  0.559   {'main': 0.663, 'day2': 0.756, 'day3': 0.702}
+E avg ET + logistic aug2 + smooth5                   onset 0.544 |  0.709  0.81  0.567  0.49  0.81   0.40    0.43   0.691  0.548   {'main': 0.668, 'day2': 0.755, 'day3': 0.704}
+E avg ET + logistic aug2 + smooth10                  onset 0.523 |  0.713  0.80  0.565  0.52  0.82   0.38    0.54   0.695  0.549   {'main': 0.675, 'day2': 0.765, 'day3': 0.698}
+E avg ET + logistic aug2 + smooth20                  onset 0.522 |  0.719  0.80  0.571  0.55  0.82   0.35    0.62   0.708  0.550   {'main': 0.685, 'day2': 0.771, 'day3': 0.7}

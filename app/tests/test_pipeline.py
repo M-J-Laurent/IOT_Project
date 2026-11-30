@@ -121,7 +121,8 @@ def test_live_matches_offline():
     m = pred.m
     agree1, agree2, n, worst = 0, 0, 0, 0.0
     for r in recs[::6]:
-        ds = build_dataset([r], m["win"], m["hop"], "cam", 0.15, rich=m["rich"], shape=m.get("shape", False))
+        ds = build_dataset([r], m["win"], m["hop"], "cam", 0.15, rich=m["rich"], shape=m.get("shape", False),
+                           history=m.get("history", False))
         L, hop = int(round(m["win"] * r.fs)), max(1, int(round(m["hop"] * r.fs)))
         sig = np.hstack([r.acc, r.gyr])
         pred.reset()
@@ -133,8 +134,12 @@ def test_live_matches_offline():
             x = ds.X[k:k + 1]
             off1, off2 = decide(m, x)      # same decision rule; what is tested is live vs offline FEATURES
             if n % 25 == 0:                # the fast one-row path must give exactly scikit-learn's probabilities
-                for c in [m["clf1"], *[c for c in m["clf2"] if c is not None]]:
-                    worst = max(worst, float(np.abs(probabilities(c, x) - c.predict_proba(x)[0]).max()))
+                x1 = x[:, :m.get("stage1_features") or x.shape[1]]
+                xf = x[:, m.get("finger_features_from") or 0:]
+                pairs = [(m["clf1"], x1)] + [(one, xf) for c in m["clf2"] if c is not None
+                                             for one in (c if isinstance(c, list) else [c])]
+                for c, xc in pairs:
+                    worst = max(worst, float(np.abs(probabilities(c, xc) - c.predict_proba(xc)[0]).max()))
             agree1 += int(pred.p1 == off1)
             agree2 += int(np.array_equal(pred.active, off2))
             n += 1

@@ -1,0 +1,35 @@
+run 20261129-230902 done
+run 20261129-231208 done
+run 20261129-233545 done
+
+model                          top1  instructions right index+hand  fingers named when all asked   per finger top1 (thumb..pinky)
+current app model design      0.246                4/15       0.89                          1.00   0.08 0.32 0.03 0.45 0.36
+new ET + logistic             0.506                9/15       0.71                          1.44   0.58 0.83 0.00 0.48 0.63
+N1 network                    0.440                7/15       0.59                          1.04   0.99 0.20 0.23 0.30 0.47
+N1 + ET/logistic              0.472                8/15       0.70                          1.02   0.99 0.43 0.04 0.34 0.57
+N1+N2+N3 + ET/logistic        0.462                8/15       0.63                          1.02   0.99 0.44 0.09 0.36 0.43
+
+current app model design: asked -> picked
+   20261129-230902 thumb->pinky, pinky->ring, ring->ring, middle->ring, index->ring
+   20261129-231208 index->pinky, pinky->pinky, middle->pinky, thumb->pinky, ring->pinky
+   20261129-233545 middle->index, thumb->ring, ring->ring, index->index, pinky->ring
+
+new ET + logistic: asked -> picked
+   20261129-230902 thumb->thumb, pinky->thumb, ring->ring, middle->ring, index->index
+   20261129-231208 index->index, pinky->pinky, middle->index, thumb->pinky, ring->pinky
+   20261129-233545 middle->index, thumb->thumb, ring->ring, index->index, pinky->pinky
+
+N1 network: asked -> picked
+   20261129-230902 thumb->thumb, pinky->pinky, ring->ring, middle->middle, index->thumb
+   20261129-231208 index->pinky, pinky->thumb, middle->index, thumb->thumb, ring->pinky
+   20261129-233545 middle->ring, thumb->thumb, ring->pinky, index->pinky, pinky->pinky
+
+N1 + ET/logistic: asked -> picked
+   20261129-230902 thumb->thumb, pinky->pinky, ring->ring, middle->ring, index->thumb
+   20261129-231208 index->index, pinky->thumb, middle->index, thumb->thumb, ring->pinky
+   20261129-233545 middle->index, thumb->thumb, ring->pinky, index->index, pinky->pinky
+
+N1+N2+N3 + ET/logistic: asked -> picked
+   20261129-230902 thumb->thumb, pinky->pinky, ring->ring, middle->ring, index->thumb
+   20261129-231208 index->index, pinky->thumb, middle->index, thumb->thumb, ring->pinky
+   20261129-233545 middle->ring, thumb->thumb, ring->pinky, index->index, pinky->pinky

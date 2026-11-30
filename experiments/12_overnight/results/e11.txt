@@ -1,0 +1,13 @@
+baseline predictions main
+baseline predictions day2
+baseline predictions day3
+  spatial main: top1 0.546  blend 0.701  (208 s)
+  spatial day2: top1 0.686  blend 0.783  (219 s)
+  spatial day3: top1 0.604  blend 0.691  (324 s)
+spatial                    top1 0.612 onset 0.445 take 0.66 f1 0.573 exact 0.47  {'main': 0.546, 'day2': 0.686, 'day3': 0.604}
+blend: new + spatial       top1 0.725 onset 0.599 take 0.84 f1 0.622 exact 0.55  {'main': 0.701, 'day2': 0.783, 'day3': 0.691}
+  conv main: top1 0.653  blend 0.736  (147 s)
+  conv day2: top1 0.792  blend 0.844  (165 s)
+  conv day3: top1 0.757  blend 0.739  (238 s)
+conv                       top1 0.734 onset 0.598 take 0.86 f1 0.673 exact 0.62  {'main': 0.653, 'day2': 0.792, 'day3': 0.757}
+blend: new + conv          top1 0.773 onset 0.661 take 0.87 f1 0.670 exact 0.62  {'main': 0.736, 'day2': 0.844, 'day3': 0.739}

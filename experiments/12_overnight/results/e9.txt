@@ -1,0 +1,11 @@
+model                        training               top1  onset  take     f1 exact   top1 per session
+current                      no calibration        0.479  0.439  0.62  0.470  0.40   {'main': 0.377, 'day2': 0.479, 'day3': 0.581}
+current                      + calibration x1      0.518  0.498  0.69  0.480  0.43   {'main': 0.472, 'day2': 0.527, 'day3': 0.556}
+current                      + calibration x5      0.551  0.518  0.72  0.503  0.46   {'main': 0.505, 'day2': 0.547, 'day3': 0.6}
+current                      + calibration x20     0.536  0.507  0.70  0.488  0.44   {'main': 0.514, 'day2': 0.537, 'day3': 0.558}
+current                      ONLY calibration      0.351  0.334  0.38  0.279  0.28   {'main': 0.312, 'day2': 0.391, 'day3': 0.349}
+new (E avg ET + logistic)    no calibration        0.681  0.579  0.75  0.559  0.46   {'main': 0.671, 'day2': 0.731, 'day3': 0.641}
+new (E avg ET + logistic)    + calibration x1      0.731  0.641  0.81  0.583  0.51   {'main': 0.787, 'day2': 0.782, 'day3': 0.623}
+new (E avg ET + logistic)    + calibration x5      0.746  0.655  0.81  0.592  0.53   {'main': 0.811, 'day2': 0.795, 'day3': 0.631}
+new (E avg ET + logistic)    + calibration x20     0.741  0.672  0.81  0.588  0.54   {'main': 0.807, 'day2': 0.792, 'day3': 0.624}
+new (E avg ET + logistic)    ONLY calibration      0.694  0.590  0.74  0.511  0.56   {'main': 0.592, 'day2': 0.727, 'day3': 0.763}

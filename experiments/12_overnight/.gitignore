@@ -1,0 +1,4 @@
+# overnight run: its own Python environment and the (large) models it saves stay on this PC
+.venv/
+models/
+__pycache__/
