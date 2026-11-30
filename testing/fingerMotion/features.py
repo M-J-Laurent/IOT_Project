@@ -61,6 +61,22 @@ RICH_NAMES = [f"{k}_{c}" for k in ("mean", "change", "std") for c in ("aX", "aY"
              ["corr_aXY", "corr_aXZ", "corr_aYZ", "corr_gXY", "corr_gXZ", "corr_gYZ"]
 
 
+def shape_features(seg: np.ndarray, base: np.ndarray) -> np.ndarray:
+    """16 numbers that do not depend on which way the board's axes point, for accel then gyro: size of the signal minus
+    the still baseline (mean, std, max), std of the raw magnitude, size of the net change, total spread (log trace of the
+    covariance) and how that spread is divided between the 2nd and 3rd principal axes."""
+    L = len(seg)
+    third = max(1, L // 3)
+    out = []
+    for x, b in ((seg[:, :3], base[:3]), (seg[:, 3:], base[3:])):
+        mag = np.linalg.norm(x - b, axis=1)
+        ev = np.maximum(np.sort(np.linalg.eigvalsh(np.cov(x.T)))[::-1], 1e-12)
+        out += [mag.mean(), mag.std(), mag.max(), np.linalg.norm(x, axis=1).std(),
+                np.linalg.norm(x[-third:].mean(0) - x[:third].mean(0)), np.log10(ev.sum()), ev[1] / ev.sum(),
+                ev[2] / ev.sum()]
+    return np.array(out)
+
+
 @dataclass
 class Dataset:
     X: np.ndarray
@@ -75,7 +91,7 @@ class Dataset:
 
 
 def build_dataset(recs: list[Recording], win_s: float = 0.5, hop_s: float = 0.1, labels: str = "nominal",
-                  lag_s: float = 0.15, anchor: bool = True, rich: bool = False) -> Dataset:
+                  lag_s: float = 0.15, anchor: bool = True, rich: bool = False, shape: bool = False) -> Dataset:
     cols: dict[str, list] = {k: [] for k in ("X", "y1", "A", "D", "P0", "rec", "tag", "subject")}
     for k, r in enumerate(recs):
         fs, L, hop = r.fs, int(round(win_s * r.fs)), max(1, int(round(hop_s * r.fs)))
@@ -85,10 +101,12 @@ def build_dataset(recs: list[Recording], win_s: float = 0.5, hop_s: float = 0.1,
         edges = band_edges(fs)
         sig = np.hstack([r.acc, r.gyr])
         feats = np.array([window_features(sig[s:s + L], fs, edges) for s in starts])
+        base = np.median(sig[r.rest_mask], axis=0) if r.rest_mask.sum() > 10 else sig[:int(fs)].mean(axis=0)
         if rich:  # add signed features computed on the signal with this take's own still baseline removed
-            base = np.median(sig[r.rest_mask], axis=0) if r.rest_mask.sum() > 10 else sig[:int(fs)].mean(axis=0)
             sb = sig - base
             feats = np.hstack([feats, np.array([rich_features(sb[s:s + L]) for s in starts])])
+        if shape:
+            feats = np.hstack([feats, np.array([shape_features(sig[s:s + L], base) for s in starts])])
         still = np.array([r.rest_mask[s:s + L].all() for s in starts])
         if still.sum() >= 3:
             feats = feats - np.median(feats[still], axis=0)  # (signed features: baseline already removed; this just re-centres)

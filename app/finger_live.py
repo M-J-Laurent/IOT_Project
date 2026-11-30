@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 
 import glove  # noqa: F401
-from features import band_edges, rich_features, window_features
+from features import band_edges, rich_features, shape_features, window_features
 
 MODELS = Path(__file__).resolve().parent / "models"                 # your local models (gitignored)
 SHARED = Path(__file__).resolve().parents[1] / "shared"  # committed: shared/<owner>/models/
@@ -44,6 +44,40 @@ def latest_model() -> Path:
         return shared[-1]
     raise SystemExit("No trained finger model in app/models/ or shared/<owner>/models/. "
                      "Run: python train_fingers.py --subject <you>")
+
+
+def probabilities(clf, x: np.ndarray) -> np.ndarray:
+    """clf.predict_proba(x) for ONE row. For a forest, ask the trees directly: scikit-learn's per-call overhead for each
+    of 100 trees dominated the model's run time. Same numbers (checked in tests/test_pipeline.py)."""
+    trees = getattr(clf, "estimators_", None)
+    if trees is None or not hasattr(trees[0], "tree_"):
+        return clf.predict_proba(x)[0]
+    x32 = np.ascontiguousarray(x, np.float32)
+    total = 0.0
+    for t in trees:
+        v = t.tree_.predict(x32)[0]
+        total = total + v / v.sum()
+    return total / len(trees)
+
+
+def decide(m: dict, x: np.ndarray) -> tuple[int, np.ndarray]:
+    """Stages 1 and 2 for one feature row (1, n): (0 still / 1 finger / 2 other, which of the 5 fingers move).
+    With m["pick_one"], a window judged "finger" always names at least the most likely finger: five independent yes/no
+    models otherwise often all said no (experiments/07_model_changes)."""
+    first = m["clf1"]
+    p1 = int(first.classes_[probabilities(first, x).argmax()]) if m.get("pick_one") else int(first.predict(x)[0])
+    active = np.zeros(5, bool)
+    if p1 != 1:
+        return p1, active
+    if not m.get("pick_one"):
+        for j, c in enumerate(m["clf2"]):
+            active[j] = c is not None and c.predict(x)[0] == 1
+        return p1, active
+    prob = np.array([probabilities(c, x)[1] if c is not None else -1.0 for c in m["clf2"]])
+    active = prob > 0.5
+    if not active.any() and prob.max() >= 0:
+        active[prob.argmax()] = True
+    return p1, active
 
 
 class FingerPredictor:
@@ -72,6 +106,8 @@ class FingerPredictor:
         f = window_features(seg, self.fs, self.edges)
         if self.m["rich"]:
             f = np.hstack([f, rich_features(seg - self.base_sig)])
+        if self.m.get("shape"):
+            f = np.hstack([f, shape_features(seg, self.base_sig)])
         return f
 
     def predict(self, window: np.ndarray, dt: float | None = None) -> np.ndarray:
@@ -97,15 +133,13 @@ class FingerPredictor:
 
         dt = min(0.2, dt)
         x = (self._features(seg) - self.base_feat)[None, :]
-        self.p1 = int(self.m["clf1"].predict(x)[0])
-        self.active[:] = False
-        if self.p1 == 1:
-            for j in range(5):
-                c, r = self.m["clf2"][j], self.m["reg3"][j]
-                if c is not None and c.predict(x)[0] == 1:
-                    self.active[j] = True
-                    if r is not None and self.mode == "integrate":
-                        self.pos[j] += float(r.predict(x)[0]) * dt / self.m["win"]
+        self.p1, self.active = decide(self.m, x)
+        if self.mode == "integrate":
+            xr = x[:, :self.m.get("reg_features") or x.shape[1]]  # stage 3 may use fewer features than stages 1-2
+            for j in np.flatnonzero(self.active):
+                r = self.m["reg3"][j]
+                if r is not None:
+                    self.pos[j] += float(r.predict(xr)[0]) * dt / self.m["win"]
         if self.mode == "pulse":                                 # moving fingers bend, the rest relax (~0.15 s)
             target = np.where(self.active, 0.15, 0.5)
             self.pos += (target - self.pos) * (1 - np.exp(-dt / 0.15))

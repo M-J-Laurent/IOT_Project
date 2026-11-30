@@ -2,6 +2,7 @@
 """Train the fingerMotion 3-stage models on the data in app/finger_data/ and save them for the live app.
 
   python train_fingers.py --subject gavin
+  python train_fingers.py --subject jay --model boost ...      the earlier model, to compare the two live
   python train_fingers.py --subject jay --data ../testing/fingerMotion/data     # train on the fingerMotion recordings
 
 1. scores them first with the fingerMotion scoring code (analyze.py baseline, unchanged), so you see how good they are
@@ -40,6 +41,9 @@ def main():
     ap.add_argument("--rich", action=argparse.BooleanOptionalAction, default=True,
                     help="signed/orientation features (fingerMotion default). --no-rich = band powers only, "
                          "less thrown off by turning the hand, usually less accurate")
+    ap.add_argument("--model", choices=["trees", "boost"], default="trees",
+                    help="trees: extra trees, extra board-position-tolerant features, always names a finger when it "
+                         "sees finger movement (experiments/07). boost: the earlier gradient boosting model")
     ap.add_argument("--include-unusable", action="store_true", help="also train on takes rated unusable")
     ap.add_argument("--no-score", action="store_true", help="skip the cross-validated scores")
     a = ap.parse_args()
@@ -62,6 +66,10 @@ def main():
     if not any(r.kind in ("finger", "finger+hand") for r in recs):
         raise SystemExit("No finger recordings yet (run: python finger_record.py session single ...).")
 
+    if a.model == "trees" and not a.no_score:
+        print("(No scores are computed for --model trees here: see experiments/07_model_changes for its tests on unseen "
+              "sessions. --model boost prints the baseline scores.)")
+        a.no_score = True
     if not a.no_score:
         print("=" * 30, "scores (out-of-fold, fingerMotion's analyze.py)", "=" * 30)
         analyze.DATA = data
@@ -72,28 +80,42 @@ def main():
         print("=" * 90)
 
     print("\nTraining on everything...")
-    ds = build_dataset(recs, a.win, a.hop, "cam", 0.15, rich=a.rich)
-    clf1 = analyze._make_clf().fit(ds.X, ds.y1) if len(np.unique(ds.y1)) > 1 else None
+    trees = a.model == "trees"
+    ds = build_dataset(recs, a.win, a.hop, "cam", 0.15, rich=a.rich, shape=trees)
+    n_reg = ds.X.shape[1] - (16 if trees else 0)       # stage 3 stays on the features it was tested with
+
+    def classifier(X, y):
+        if not trees:
+            return analyze._make_clf().fit(X, y)
+        from sklearn.ensemble import ExtraTreesClassifier
+        # 100 trees: scores within 0.002 of 200 at half the size and time (experiments/07_model_changes/smaller.md)
+        c = ExtraTreesClassifier(n_estimators=100, min_samples_leaf=5, max_features="sqrt", random_state=0, n_jobs=-1)
+        c.fit(X, y)
+        c.n_jobs = 1                                    # live: one row at a time, extra threads only add overhead
+        return c
+
+    clf1 = classifier(ds.X, ds.y1) if len(np.unique(ds.y1)) > 1 else None
     fin = ds.y1 == 1
     clf2, reg3 = [], []
     for j in range(5):
         y = ds.A[fin, j]
-        clf2.append(analyze._make_clf().fit(ds.X[fin], y) if len(np.unique(y)) > 1 else None)
+        clf2.append(classifier(ds.X[fin], y) if len(np.unique(y)) > 1 else None)
         act = ds.A[:, j] == 1
-        reg3.append(analyze._make_reg().fit(ds.X[act], ds.D[act, j]) if act.sum() > 10 else None)
+        reg3.append(analyze._make_reg().fit(ds.X[act, :n_reg], ds.D[act, j]) if act.sum() > 10 else None)
     if clf1 is None:
         raise SystemExit("Need both still and finger windows to train (record 'session single' and 'session hand').")
     fs = float(np.mean([r.fs for r in recs]))
     model = dict(fs=fs, win=a.win, hop=a.hop, rich=a.rich, clf1=clf1, clf2=clf2, reg3=reg3, n_features=ds.X.shape[1],
+                 shape=trees, pick_one=trees, reg_features=n_reg, model=a.model,
                  subject=a.subject, n_recordings=len(recs), n_windows=len(ds.X), trained=time.strftime("%Y-%m-%d %H:%M"))
     import joblib
     MODELS.mkdir(exist_ok=True)
-    out = MODELS / f"fingers_{a.subject}.joblib"
-    joblib.dump(model, out)
+    out = MODELS / (f"fingers_{a.subject}_trees.joblib" if trees else f"fingers_{a.subject}.joblib")
+    joblib.dump(model, out, compress=3)
     missing = [f for f, c in zip(analyze.FINGERS, clf2) if c is None]
     print(f"Saved {out.name}: {len(recs)} recordings, {len(ds.X)} windows, measured {fs:.0f} samples/s"
           + (f". No 'which finger' model for: {', '.join(missing)} (record more of those)" if missing else ""))
-    print("Now run:  python glovesense.py live --fingers trained")
+    print(f"File size {out.stat().st_size / 1e6:.1f} MB. Now run:  python glovesense.py live --fingers trained")
 
 
 if __name__ == "__main__":

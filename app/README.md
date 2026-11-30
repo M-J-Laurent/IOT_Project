@@ -115,6 +115,8 @@ python train_fingers.py --subject jay --data ../testing/fingerMotion/data
 python glovesense.py live --fingers trained                        # which finger moves
 python glovesense.py live --fingers trained --finger-mode integrate  # also hold how far it curled (try it if stage 3 scores beat "predict-0")
 ```
+`train_fingers.py` makes the extra-trees model by default (`fingers_<subject>_trees.joblib`, ~40 MB;
+`--model boost` makes the earlier one, `fingers_<subject>.joblib`; why: `../experiments/07_model_changes`).
 Only recordings made at 416/s are used (the live app's rate). The newest model in `app/models/` is used unless you pass
 `--finger-model models/fingers_jay.joblib`. The person wearing the glove should be the one whose data trained it.
 With `--fingers trained`, keep hand and fingers still for about 3 s after the start, and again after pressing space:

@@ -103,7 +103,7 @@ def test_live_matches_offline():
     model was trained and scored with (features.build_dataset)."""
     from dataio import load_all
     from features import build_dataset
-    from finger_live import FingerPredictor, latest_model
+    from finger_live import FingerPredictor, decide, latest_model, probabilities
 
     recs = []
     for data in (ROOT / "testing" / "fingerMotion" / "data", ROOT / "shared"):
@@ -119,9 +119,9 @@ def test_live_matches_offline():
         return
     pred = FingerPredictor(432.0, path=model_path)
     m = pred.m
-    agree1, agree2, n = 0, 0, 0
+    agree1, agree2, n, worst = 0, 0, 0, 0.0
     for r in recs[::6]:
-        ds = build_dataset([r], m["win"], m["hop"], "cam", 0.15, rich=m["rich"])
+        ds = build_dataset([r], m["win"], m["hop"], "cam", 0.15, rich=m["rich"], shape=m.get("shape", False))
         L, hop = int(round(m["win"] * r.fs)), max(1, int(round(m["hop"] * r.fs)))
         sig = np.hstack([r.acc, r.gyr])
         pred.reset()
@@ -131,11 +131,14 @@ def test_live_matches_offline():
             if was_learning or r.t[start] < 3.0:
                 continue
             x = ds.X[k:k + 1]
-            off1 = int(m["clf1"].predict(x)[0])
-            off2 = np.array([off1 == 1 and m["clf2"][j] is not None and m["clf2"][j].predict(x)[0] == 1 for j in range(5)])
+            off1, off2 = decide(m, x)      # same decision rule; what is tested is live vs offline FEATURES
+            if n % 25 == 0:                # the fast one-row path must give exactly scikit-learn's probabilities
+                for c in [m["clf1"], *[c for c in m["clf2"] if c is not None]]:
+                    worst = max(worst, float(np.abs(probabilities(c, x) - c.predict_proba(x)[0]).max()))
             agree1 += int(pred.p1 == off1)
             agree2 += int(np.array_equal(pred.active, off2))
             n += 1
+    check("finger model: fast one-row probabilities equal scikit-learn's", worst < 1e-9, f"largest difference {worst:.1e}")
     check("finger model: live stage 1 matches the offline pipeline", n > 100 and agree1 / n >= 0.9,
           f"{agree1 / max(n, 1):.1%} of {n} windows ({model_path.name})")
     check("finger model: live 'which fingers' matches the offline pipeline", n > 100 and agree2 / n >= 0.85,
