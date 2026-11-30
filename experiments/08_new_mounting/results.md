@@ -1,6 +1,6 @@
-# 06: wrong fingers in the live test - app problem or mounting problem?
+# 08: wrong fingers in the live test - app problem or mounting problem?
 
-15 usable takes in `day3` (each finger alone, 3 paths, medium speed, 5 reps). Windows from 3 s into each take. Saved model: trained 2026-11-29 20:11 on 133 takes of main + day2 (which have the old recorder timing). C and D have each seen only 2 other takes of the tested finger. Regenerate: `app\.venv\Scripts\python experiments\06_new_mounting\run.py`.
+15 usable takes in `day3` (each finger alone, 3 paths, medium speed, 5 reps). Windows from 3 s into each take. Saved model: trained 2026-11-29 20:11 on 133 takes of main + day2 (which have the old recorder timing). C and D have each seen only 2 other takes of the tested finger. Regenerate: `app\.venv\Scripts\python experiments\08_new_mounting\run.py`.
 
 ## A. Saved app model (main + day2), offline features
 

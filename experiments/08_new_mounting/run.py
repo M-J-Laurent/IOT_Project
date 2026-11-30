@@ -1,12 +1,12 @@
 #!/usr/bin/env python
-"""Experiment 06: the live test confused the fingers. Is that the live app, or the model on a new mounting?
+"""Experiment 08: the live test confused the fingers. Is that the live app, or the model on a new mounting?
 
 day3 = each finger alone (15 takes, camera labels, new recorder timing), recorded with the board where it was for the
 first live test: moved slightly since day2. The saved app model (trained on main + day2) is scored on it twice, with the
 offline features and through the real live predictor. For comparison, models that have seen THIS mounting: for each day3
 take, trained on the other 14 (alone, or added to main + day2). The test take itself is never trained on.
 
-Run with the app venv:  app\\.venv\\Scripts\\python experiments\\06_new_mounting\\run.py
+Run with the app venv:  app\\.venv\\Scripts\\python experiments\\08_new_mounting\\run.py
 """
 from __future__ import annotations
 
@@ -115,11 +115,11 @@ def main():
     runs["C. Trained only on the OTHER day3 takes (same mounting)"] = loo_alone
     runs["D. main + day2 + the other day3 takes"] = loo_added
 
-    L = ["# 06: wrong fingers in the live test - app problem or mounting problem?", "",
+    L = ["# 08: wrong fingers in the live test - app problem or mounting problem?", "",
          f"{len(takes)} usable takes in `day3` (each finger alone, 3 paths, medium speed, 5 reps). Windows from "
          f"{EVAL_FROM_S:g} s into each take. Saved model: trained {m['trained']} on {m['n_recordings']} takes of main + "
          "day2 (which have the old recorder timing). C and D have each seen only 2 other takes of the tested finger. "
-         "Regenerate: `app\\.venv\\Scripts\\python experiments\\06_new_mounting\\run.py`.", ""]
+         "Regenerate: `app\\.venv\\Scripts\\python experiments\\08_new_mounting\\run.py`.", ""]
     for title, res in runs.items():
         L += report(title, takes, res)
     (HERE / "results.md").write_text("\n".join(L), encoding="utf-8")

@@ -6,3 +6,5 @@ __pycache__/
 finger_data/
 models/
 finger_rejected/
+# rewritten after every live run, differs per computer: keep named copies to compare
+results/live_latency.json

@@ -1,0 +1,51 @@
+{
+  "file": "gavin_all_p50-0-50_x10_med_hand-wrist-rotate_gest-none_20261129-185041.csv",
+  "spec": {
+    "subject": "gavin",
+    "fingers": {
+      "thumb": "50-0-50",
+      "index": "50-0-50",
+      "middle": "50-0-50",
+      "ring": "50-0-50",
+      "pinky": "50-0-50"
+    },
+    "reps": 10,
+    "speed": "med",
+    "hand": "wrist-rotate",
+    "gesture": "none",
+    "tag": "hand-1",
+    "notes": "",
+    "kind": "finger+hand"
+  },
+  "sensor": {
+    "rate_hz": 416,
+    "accel_g": 4,
+    "gyro_dps": 1000,
+    "accel_g_per_lsb": 0.00012207,
+    "gyro_dps_per_lsb": 0.035
+  },
+  "units": {
+    "aX/aY/aZ": "g",
+    "gX/gY/gZ": "deg/s",
+    "t_s": "seconds since first sample (device clock)",
+    "finger columns": "NOMINAL position 0..1 assuming you followed the metronome"
+  },
+  "phases": {
+    "REST": "3.0s still baseline",
+    "MOVE": "metronome-paced movement",
+    "END": "2.0s still tail"
+  },
+  "cam": "cam_<finger> = webcam-derived position (0 curled, 0.5 rest, 1 open) resampled to IMU time; cam_ok = 1 if a valid frame is within 100 ms. Raw frames in the .cam.csv. stats.cam.delay_s = estimated camera latency vs IMU (reported, not applied).",
+  "cue": "0 none, 1 beep on a waypoint, 2 accent beep (start of a repetition)",
+  "move_start_t_s": 3.004358,
+  "move_duration_s": 10.0,
+  "stats": {
+    "samples": 6484,
+    "effective_rate_hz": 432.1,
+    "late_samples": 0,
+    "seq_gaps": 0,
+    "activity_ratio_accel": 3.2,
+    "activity_ratio_gyro": 2.5
+  },
+  "recorded_at": "2026-11-29T18:50:41"
+}

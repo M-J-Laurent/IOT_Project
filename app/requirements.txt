@@ -10,6 +10,7 @@ threadpoolctl
 # they were trained with, so keep this pinned and re-publish the models if you change it. Needs Python 3.11+.
 scikit-learn==1.9.1
 # GPU 3D window (the default renderer; --renderer mpl falls back to matplotlib if it won't run)
-PySide6
+# PySide6 6.12.0 on macOS (Python 3.14) can't load its own "cocoa" platform plugin and the window never opens; 6.11.3 works
+PySide6<6.12
 pyqtgraph
 PyOpenGL
