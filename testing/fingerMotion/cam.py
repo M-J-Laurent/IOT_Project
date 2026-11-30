@@ -141,6 +141,7 @@ class HandCam:
         self.calib: dict | None = None
         self._win_ready = False
         self.mcp_sign = 1.0  # +1/-1: which direction of the signed knuckle angle is flexion (set by calibration)
+        self.overlay: list[str] = []  # extra text lines for the preview (app/camera_eval.py)
         self._log: list | None = None
         self._run = False
         self._lock = threading.Lock()
@@ -218,7 +219,12 @@ class HandCam:
         text = "NO HAND" if not valid else (
             "  ".join(f"{f[:2]}={v:.2f}" for f, v in zip(FINGERS, angles_to_pos(ang, self.calib))) if self.calib
             else "  ".join(f"{f[:2]}={v:.0f}deg" for f, v in zip(FINGERS, ang)))
+        frame = cv2.flip(frame, 1)  # mirror like a selfie view - BEFORE writing, so the text isn't mirrored too
         cv2.putText(frame, text, (10, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255) if not valid else (255, 255, 0), 2)
+        for k, line in enumerate(list(self.overlay)):
+            y = h - 14 - 30 * (len(self.overlay) - 1 - k)
+            cv2.putText(frame, line, (10, y), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 0, 0), 5)   # outline, then text
+            cv2.putText(frame, line, (10, y), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 255, 255), 2)
         if not self._win_ready:
             self._win_ready = True
             cv2.namedWindow(WINDOW, cv2.WINDOW_AUTOSIZE)
@@ -228,7 +234,7 @@ class HandCam:
                 cv2.moveWindow(WINDOW, max(0, ctypes.windll.user32.GetSystemMetrics(0) - w - 20), 20)
             except Exception:
                 pass
-        cv2.imshow(WINDOW, cv2.flip(frame, 1))
+        cv2.imshow(WINDOW, frame)
         cv2.waitKey(1)
 
 
@@ -238,6 +244,8 @@ class FakeCam:
     def __init__(self):
         self.calib = None
         self.follow = None  # set by recorder: callable(host_time) -> (5,) position
+        self.latest = (0.0, False, np.zeros(5))
+        self.overlay: list[str] = []
         self._log = None
         self._run = False
 
@@ -261,6 +269,7 @@ class FakeCam:
             t = time.perf_counter()
             pos = self.follow(t - 0.08) if self.follow else np.full(5, 0.5)
             ang = np.interp(pos, [0.0, 0.5, 1.0], [240, 90, 15]) + rng.normal(0, 2, 5)
+            self.latest = (t, True, ang)
             if self._log is not None:
                 self._log.append((t, True, ang))
             time.sleep(1 / 30)

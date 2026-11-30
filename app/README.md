@@ -44,6 +44,18 @@ Use `live --left` for a left hand. `live --renderer mpl` uses the old matplotlib
 (on some drivers, mainly macOS, OpenGL only draws thin lines; the finger joints are drawn as dots so they stay visible).
 Self-checks without a board: `python tests/test_pipeline.py`.
 
+## Live test scored with the webcam
+Instead of counting by eye: a guided ~2 minute test with the board and a webcam (Windows; needs
+`testing/fingerMotion/.venv` and a camera calibration: `2_calibrate_camera.cmd`).
+```
+testing\fingerMotion\scripts\6_camera_eval.cmd                          # from the repo root
+testing\fingerMotion\scripts\6_camera_eval.cmd --live-confidence 0.6    # only changes what is shown live
+```
+The camera window shows the instruction, what the camera sees moving and what the model says. Afterwards every model and
+confidence setting is replayed over the same movements (default: extra trees at 0 / 0.6 / 0.7 and the boosting model),
+and `app/eval_runs/<time>/report.md` is written. `python camera_eval.py score <run folder> --config <model>@<confidence>`
+scores a saved run again. Keep the hand in view, also while moving it. Runs are for testing only: don't train on them.
+
 ## Table mode: tracking where the hand goes
 ```
 python glovesense.py live --table     # hand flat on a table, still 2 s (that spot = home), then slide it around

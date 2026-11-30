@@ -8,3 +8,5 @@ models/
 finger_rejected/
 # rewritten after every live run, differs per computer: keep named copies to compare
 results/live_latency.json
+# camera-scored live tests: private, and kept out of training on purpose
+eval_runs/
