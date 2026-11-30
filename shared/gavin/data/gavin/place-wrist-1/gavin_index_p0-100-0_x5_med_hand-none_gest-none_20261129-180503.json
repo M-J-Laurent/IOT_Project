@@ -1,0 +1,47 @@
+{
+  "file": "gavin_index_p0-100-0_x5_med_hand-none_gest-none_20261129-180503.csv",
+  "spec": {
+    "subject": "gavin",
+    "fingers": {
+      "index": "0-100-0"
+    },
+    "reps": 5,
+    "speed": "med",
+    "hand": "none",
+    "gesture": "none",
+    "tag": "place-wrist-1",
+    "notes": "",
+    "kind": "finger"
+  },
+  "sensor": {
+    "rate_hz": 416,
+    "accel_g": 4,
+    "gyro_dps": 1000,
+    "accel_g_per_lsb": 0.00012207,
+    "gyro_dps_per_lsb": 0.035
+  },
+  "units": {
+    "aX/aY/aZ": "g",
+    "gX/gY/gZ": "deg/s",
+    "t_s": "seconds since first sample (device clock)",
+    "finger columns": "NOMINAL position 0..1 assuming you followed the metronome"
+  },
+  "phases": {
+    "REST": "3.0s still baseline",
+    "MOVE": "metronome-paced movement",
+    "END": "2.0s still tail"
+  },
+  "cam": "cam_<finger> = webcam-derived position (0 curled, 0.5 rest, 1 open) resampled to IMU time; cam_ok = 1 if a valid frame is within 100 ms. Raw frames in the .cam.csv. stats.cam.delay_s = estimated camera latency vs IMU (reported, not applied).",
+  "cue": "0 none, 1 beep on a waypoint, 2 accent beep (start of a repetition)",
+  "move_start_t_s": 3.000971,
+  "move_duration_s": 6.0,
+  "stats": {
+    "samples": 4754,
+    "effective_rate_hz": 432.1,
+    "late_samples": 0,
+    "seq_gaps": 0,
+    "activity_ratio_accel": 3.1,
+    "activity_ratio_gyro": 1.6
+  },
+  "recorded_at": "2026-11-29T18:05:03"
+}
