@@ -7,3 +7,4 @@ opencv-python
 mediapipe
 scikit-learn
 pygrabber
+optuna

@@ -117,6 +117,8 @@ python glovesense.py live --fingers trained --finger-mode integrate  # also hold
 ```
 Only recordings made at 416/s are used (the live app's rate). The newest model in `app/models/` is used unless you pass
 `--finger-model models/fingers_jay.joblib`. The person wearing the glove should be the one whose data trained it.
+With `--fingers trained`, keep hand and fingers still for about 3 s after the start, and again after pressing space:
+the model waits 1 s for the hand to settle, then learns what "still" looks like, and everything is measured against that.
 
 ## The finger model hookup (for the fingerMotion side)
 `--fingers model` loads `testing/fingerMotion/live.py`, which should contain:

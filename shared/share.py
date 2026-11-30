@@ -83,7 +83,7 @@ def cmd_list(_):
         lines = []
         for d in sorted((SHARED / owner / "data").glob("*/*")):
             if d.is_dir():
-                lines.append(f"  data   {d.parent.name}/{d.name}: {len(list(d.glob('*.json')))} recordings, {size_mb(d):.1f} MB")
+                lines.append(f"  data   {d.parent.name}/{d.name}: {len([j for j in d.glob('*.json') if j.name != 'cam_calib.json'])} recordings, {size_mb(d):.1f} MB")
         for f in sorted((SHARED / owner / "models").glob("*.joblib")):
             meta = json.loads(f.with_suffix(".json").read_text()) if f.with_suffix(".json").exists() else {}
             lines.append(f"  model  {f.name}: {meta.get('n_recordings')} recordings, sklearn {meta.get('scikit_learn')} - {meta.get('note')}")

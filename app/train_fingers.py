@@ -19,6 +19,7 @@ import numpy as np
 
 import glove  # noqa: F401  (puts testing/fingerMotion on the import path)
 import analyze  # testing/fingerMotion/analyze.py
+import quality
 from dataio import load_all
 from features import build_dataset
 
@@ -39,6 +40,7 @@ def main():
     ap.add_argument("--rich", action=argparse.BooleanOptionalAction, default=True,
                     help="signed/orientation features (fingerMotion default). --no-rich = band powers only, "
                          "less thrown off by turning the hand, usually less accurate")
+    ap.add_argument("--include-unusable", action="store_true", help="also train on takes rated unusable")
     ap.add_argument("--no-score", action="store_true", help="skip the cross-validated scores")
     a = ap.parse_args()
     warnings.filterwarnings("ignore")
@@ -49,6 +51,11 @@ def main():
     recs = [r for r in every if r.rate_hz == a.rate]
     if len(recs) < len(every):
         print(f"Using {len(recs)} of {len(every)} recordings (the others were made at a different rate than {a.rate}).")
+    if recs and not a.include_unusable:
+        recs, bad = quality.usable(recs)
+        if bad:
+            print(f"Leaving out {len(bad)} takes rated unusable (why: python ../testing/fingerMotion/quality.py; "
+                  "keep them: --include-unusable).")
     if not recs:
         raise SystemExit(f"No {a.rate}-per-second recordings for '{a.subject}' in {data}. "
                          "Record some with finger_record.py first (or pass --rate).")
@@ -60,7 +67,8 @@ def main():
         analyze.DATA = data
         analyze.load_all = lambda *args, **kw: [r for r in load_all(*args, **kw) if r.rate_hz == a.rate]
         analyze.cmd_baseline(argparse.Namespace(subject=a.subject, tags=a.tags, cv="recording", labels="cam",
-                                                prior=False, rich=a.rich, win=a.win, hop=a.hop, lag=0.15))
+                                                prior=False, rich=a.rich, win=a.win, hop=a.hop, lag=0.15,
+                                                include_unusable=a.include_unusable))
         print("=" * 90)
 
     print("\nTraining on everything...")

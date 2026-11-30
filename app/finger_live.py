@@ -3,7 +3,9 @@ FingerPredictor(fs).predict(window) -> 5 positions (0 curled .. 0.5 rest .. 1 op
 
 Features are computed exactly like fingerMotion's features.build_dataset:
   band powers (+ signed 'rich' features on the signal minus the still baseline), minus the median of the still windows.
-The still baseline is learned from the first ~2 s (and again after reset(), i.e. space in the live view).
+The still baseline: after the start (and after reset(), i.e. space in the live view) wait 1 s, because the hand is still
+settling, then learn from 1.5 s of stillness. The offline features skip that first second too; without the wait, live and
+offline finger decisions agreed only 67% of the time on session day2 (experiments/04_live_still_baseline).
 Stage 1 (still / finger / other) gates stage 2 (which fingers) which gates stage 3 (how much).
 mode "pulse" (default): a finger that stage 2 says is moving bends while it moves and relaxes afterwards - shows
   WHICH finger moves. Use this while stage 3 scores no better than "predict 0" (true with beep-only labels).
@@ -45,8 +47,8 @@ def latest_model() -> Path:
 
 
 class FingerPredictor:
-    def __init__(self, fs: float, path: str | Path | None = None, baseline_s: float = 2.0, rest_tau_s: float = 8.0,
-                 mode: str = "pulse"):
+    def __init__(self, fs: float, path: str | Path | None = None, baseline_s: float = 1.5, rest_tau_s: float = 8.0,
+                 mode: str = "pulse", settle_s: float = 1.0):
         import joblib
 
         self.path = Path(path) if path else latest_model()
@@ -54,11 +56,12 @@ class FingerPredictor:
         self.fs = self.m["fs"]                                   # use the TRAINING rate so the features match
         self.window_samples = int(round(self.m["win"] * self.fs))
         self.edges = band_edges(self.fs)
-        self.baseline_s, self.rest_tau_s, self.mode = baseline_s, rest_tau_s, mode
+        self.settle_s, self.baseline_s, self.rest_tau_s, self.mode = settle_s, baseline_s, rest_tau_s, mode
         self.reset()
 
     def reset(self):
         self.segs = []
+        self.t_settle = 0.0     # sample time skipped while the hand settles
         self.t_base = 0.0       # sample time collected for the still baseline
         self.base_sig = self.base_feat = None
         self.pos = np.full(5, 0.5)
@@ -80,6 +83,10 @@ class FingerPredictor:
             dt = 0.1 if self.t_last is None else now - self.t_last
             self.t_last = now
         if self.base_feat is None:                               # learning the still baseline
+            if self.t_settle + dt <= self.settle_s:              # hand still settling: don't learn from this
+                self.t_settle += dt
+                return self.pos.copy()
+            self.t_settle = self.settle_s
             self.segs.append(seg)
             self.t_base += dt
             if self.t_base >= self.baseline_s and len(self.segs) >= 5:

@@ -14,6 +14,8 @@ import argparse
 import csv
 import datetime
 import json
+import shutil
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -23,7 +25,9 @@ import numpy as np
 import cam as camlib
 import labels
 import protocols
+import quality
 import sync
+from dataio import Recording
 from device import open_device
 from labels import FINGERS, POST_REST_S, PRE_REST_S, SPEEDS, Spec, Timeline
 
@@ -167,6 +171,7 @@ def add_camera(rec: dict, cam_log, tm: float, calib: dict, rel: np.ndarray):
     stats = {"frames": len(ct), "valid_fraction": round(float(valid.mean()), 3),
              "fps": round((len(ct) - 1) / (ct[-1] - ct[0]), 1) if len(ct) > 1 else 0}
     rec["stats"]["cam"] = stats
+    rec["cam_calib"] = calib
     if valid.sum() < 10:
         print("  WARNING: hand was (almost) never detected by the camera - no camera labels for this take")
         return
@@ -202,9 +207,21 @@ def report(rec: dict, cfg):
         print("  WARNING: barely any signal during the movement - sensor placement / sensitivity?")
 
 
-def save(rec: dict, cfg) -> Path:
+def check_quality(rec: dict, cfg) -> dict:
+    """Judge a take before it is kept: written to a temporary folder and loaded exactly as the analysis will load it."""
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            q = quality.assess(Recording(save(rec, cfg, Path(tmp))))
+        except ValueError as e:
+            q = dict(verdict="unusable", score=0, categories={}, reasons=[str(e)], metrics={})
+    rec["quality"] = q
+    print(quality.card(q))
+    return q
+
+
+def save(rec: dict, cfg, folder: Path | None = None) -> Path:
     spec: Spec = rec["spec"]
-    folder = DATA / spec.subject / spec.tag
+    folder = folder or DATA / spec.subject / spec.tag
     folder.mkdir(parents=True, exist_ok=True)
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     path = folder / spec.filename(stamp)
@@ -238,14 +255,34 @@ def save(rec: dict, cfg) -> Path:
         "move_start_t_s": rec["t_move0"],
         "move_duration_s": rec["tl"].duration,
         "stats": rec["stats"],
+        "cam_calib": rec.get("cam_calib"),  # the calibration these camera labels were made with
         "recorded_at": datetime.datetime.now().isoformat(timespec="seconds"),
+        "quality": rec.get("quality"),
     }
     path.with_suffix(".json").write_text(json.dumps(meta, indent=2))
     return path
 
 
 def already_recorded(spec: Spec) -> bool:
-    return any(not p.name.endswith(".cam.csv") for p in (DATA / spec.subject / spec.tag).glob(spec.stem() + "_*.csv"))
+    """A take marked unusable doesn't count, so a resumed session asks for it again."""
+    for p in (DATA / spec.subject / spec.tag).glob(spec.stem() + "_*.csv"):
+        if p.name.endswith(".cam.csv"):
+            continue
+        js = p.with_suffix(".json")
+        stored = json.loads(js.read_text()).get("quality") if js.exists() else None
+        if not stored or stored["verdict"] != "unusable":
+            return True
+    return False
+
+
+def ask_keep(q: dict, can_skip: bool) -> str:
+    """'keep' | 'redo' | 'skip' | 'quit'. For an unusable take, just pressing Enter redoes it."""
+    skip = ", s = skip this one" if can_skip else ""
+    if q["verdict"] == "unusable":
+        ans = input(f"Enter = redo (recommended), k = keep anyway (stays marked unusable){skip}, q = discard & quit: ")
+        return {"k": "keep", "s": "skip" if can_skip else "redo", "q": "quit"}.get(ans.strip().lower(), "redo")
+    ans = input(f"Enter = keep, r = redo{skip}, q = discard & quit: ")
+    return {"r": "redo", "s": "skip" if can_skip else "keep", "q": "quit"}.get(ans.strip().lower(), "keep")
 
 
 # ----------------------------------------------------------------------------- commands
@@ -422,8 +459,11 @@ def cmd_one(args):
                 input("Enter = start (relax hand at rest first)... ")
             rec = capture(dev, cfg, spec, cam)
             report(rec, cfg)
-            if args.yes or input("Enter = keep, r = redo: ").strip().lower() != "r":
+            q = check_quality(rec, cfg)
+            choice = "keep" if args.yes else ask_keep(q, can_skip=False)
+            if choice == "keep":
                 print("  saved:", save(rec, cfg))
+            if choice != "redo":
                 return
     finally:
         dev.close()
@@ -457,12 +497,13 @@ def cmd_session(args):
                 print("\n  aborted, not saved")
                 continue
             report(rec, cfg)
-            ans = input("Enter = keep, r = redo, q = discard & quit: ").strip().lower()
-            if ans == "r":
+            choice = ask_keep(check_quality(rec, cfg), can_skip=True)
+            if choice == "redo":
                 continue
-            if ans == "q":
+            if choice == "quit":
                 break
-            print("  saved:", save(rec, cfg))
+            if choice == "keep":
+                print("  saved:", save(rec, cfg))
             i += 1
     finally:
         dev.close()
