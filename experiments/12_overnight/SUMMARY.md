@@ -8,6 +8,29 @@
   about half the time**, and in those runs it **never recognised the middle finger**.
 - It needs a **new live test** before you trust it or put a number on a slide.
 
+**Update 2026-11-30:** after the fresh live test below, the candidate became the app's default
+(`app/models/fingers_jay_mix.joblib`; `trees5` is still there) and `train_fingers.py` now builds it by default. The
+sections below that call it "not the default" describe the end of the overnight run.
+
+## Fresh live test (2026-11-30, after the overnight run; replaces "needs a new live test" below)
+Three new camera-test runs (`app/eval_runs/20261130-083457`, `-084341`, `-084749`), not used to build or choose either
+model. Scored against the instruction. One person, one morning; windows overlap, so they are not independent trials.
+
+| both models on the same movements | current | candidate |
+|---|---|---|
+| Asked finger among those named, pooled (windows where the camera also saw it move) | 31% | **56%** |
+| Same, each run | 26 / 25 / 42% | **48 / 63 / 56%** |
+| Single-finger instructions, most-picked answer correct | 5 / 15 | **9 / 15** |
+| Without run 2: asked finger / instructions | 34%, 4 / 10 | **52%, 6 / 10** |
+| Per finger, pooled: thumb, index, middle, ring, pinky | 15, 56, 22, 35, 30% | **53, 82, 56, 43, 46%** |
+| Finger reported: "keep still" / hand only | 0% / 19% | 0% / 19% |
+| All-fingers instruction: windows naming 3 or more | 4% | 4% (all five: never) |
+
+- In run 2 the hand moved a lot in the rest periods between instructions: finger reported in 44% of rest windows
+  (6% and 17% in runs 1 and 3), the same for both models. Both runs-included and run-2-excluded rows agree.
+- Single fingers vary a lot between runs (pinky 13 / 24 / 100%, middle 43 / 100 / 26%).
+- **Still failing:** all five fingers together.
+
 ## What changed in the model
 | part | current default (`trees5`) | candidate (`mix`) |
 |---|---|---|

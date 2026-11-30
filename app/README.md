@@ -56,6 +56,14 @@ confidence setting is replayed over the same movements (default: extra trees at 
 and `app/eval_runs/<time>/report.md` is written. `python camera_eval.py score <run folder> --config <model>@<confidence>`
 scores a saved run again. Keep the hand in view, also while moving it. Runs are for testing only: don't train on them.
 
+## Record a demo video (your hand next to the 3D hand, no sound)
+Windows, needs `testing/fingerMotion/.venv` and a webcam. From the repo root:
+```
+testing\fingerMotion\scripts\7_demo.cmd              # add --mirror for a mirror-image camera view
+```
+Press `v` to start and stop recording, `q` to quit. Videos are saved in `app/demos/` (gitignored) as MP4. The camera
+picture is only for the viewer; the model gets only the board's motion data. Nothing is re-timed or edited.
+
 ## Table mode: tracking where the hand goes
 ```
 python glovesense.py live --table     # hand flat on a table, still 2 s (that spot = home), then slide it around
@@ -127,16 +135,18 @@ python train_fingers.py --subject jay --data ../testing/fingerMotion/data
 python glovesense.py live --fingers trained                        # which finger moves
 python glovesense.py live --fingers trained --finger-mode integrate  # also hold how far it curled (try it if stage 3 scores beat "predict-0")
 ```
-`train_fingers.py` makes the extra-trees model by default (`fingers_<subject>_trees.joblib`, ~40 MB;
-`--model boost` makes the earlier one, `fingers_<subject>.joblib`; why: `../experiments/07_model_changes`).
-`--model mix` (not yet confirmed live; `../experiments/12_overnight/SUMMARY.md`) keeps stage 1 and picks the finger from
-how the axes move together over the last 1.5 s. Add `--out <file>` to save it without making it the app's default.
+`train_fingers.py` makes the "mix" model by default (`fingers_<subject>_mix.joblib`, ~33 MB): extra trees decide if a
+finger moves; extra trees + logistic regression on how the axes move together over the last 1.5 s decide which one
+(`../experiments/12_overnight/SUMMARY.md`). `--model trees` makes the previous model, `--model boost` the earlier one
+(`../experiments/07_model_changes`). Retraining overwrites the file of the same name, and the result becomes the app's
+default; add `--out <file>` to save it somewhere else instead.
 Only recordings made at 416/s are used (the live app's rate). The newest model in `app/models/` is used unless you pass
 `--finger-model models/fingers_jay.joblib`. The person wearing the glove should be the one whose data trained it.
 With `--fingers trained`, keep hand and fingers still for about 3 s after the start, and again after pressing space:
 the model waits 1 s for the hand to settle, then learns what "still" looks like, and everything is measured against that.
 If moving your hand sets the fingers off, add `--finger-confidence 0.6` (stricter: `0.7`). It misses more real finger
-movements in return (numbers: `../experiments/10_hand_data/stricter.md`; measured with the extra-trees model).
+movements in return (numbers: `../experiments/10_hand_data/stricter.md`; measured with the previous extra-trees model, whose
+finger-or-not step the mix model shares).
 
 ## The finger model hookup (for the fingerMotion side)
 `--fingers model` loads `testing/fingerMotion/live.py`, which should contain:

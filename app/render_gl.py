@@ -89,10 +89,11 @@ class _Item:
 
 
 def run(ctl, duration: float | None = None, frames: int = 0, save: str | None = None, inject: dict | None = None,
-        on_ready=None):
+        on_ready=None, recorder=None):
     """Show the window until it is closed (or for `duration` seconds / `frames` frames, for tests and benchmarks).
     on_ready() is called once the window is up and has drawn a frame - start the sensor stream there: creating the
-    window and compiling shaders stalls Python for a few hundred ms, which must not happen while samples arrive."""
+    window and compiling shaders stalls Python for a few hundred ms, which must not happen while samples arrive.
+    recorder (demo_record.py): attach(win, layout, view) once, key(name) -> True if it used the key, tick() per frame."""
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv[:1])
 
     class View(gl.GLViewWidget):
@@ -110,7 +111,7 @@ def run(ctl, duration: float | None = None, frames: int = 0, save: str | None = 
                 name = ev.text().lower()
             if name == "q" or key == QtCore.Qt.Key.Key_Escape:
                 win.close()
-            elif name:
+            elif name and not (recorder and recorder.key(name)):
                 ctl.on_key(name)
 
     win = QtWidgets.QWidget()
@@ -130,6 +131,8 @@ def run(ctl, duration: float | None = None, frames: int = 0, save: str | None = 
     layout.addWidget(keys)
     layout.addWidget(view, stretch=1)
     layout.addWidget(info)
+    if recorder:
+        recorder.attach(win, layout, view)
     elevation, azimuth = ctl.camera
     view.setCameraPosition(distance=3.6 * ctl.extent, elevation=elevation, azimuth=azimuth)
     for end, rgba in (((1, 0, 0), (0.8, 0.2, 0.2, 1)), ((0, 1, 0), (0.2, 0.6, 0.2, 1)), ((0, 0, 1), (0.2, 0.3, 0.8, 1))):
@@ -158,6 +161,8 @@ def run(ctl, duration: float | None = None, frames: int = 0, save: str | None = 
             state["extent"] = ctl.extent
             view.setCameraPosition(distance=3.6 * ctl.extent)
         view.update()
+        if recorder:
+            recorder.tick()
         state["n"] += 1
         if (frames and state["n"] >= frames) or (duration and now - state["t0"] >= duration):
             timer.stop()

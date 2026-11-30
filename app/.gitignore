@@ -10,3 +10,5 @@ finger_rejected/
 results/live_latency.json
 # camera-scored live tests: private, and kept out of training on purpose
 eval_runs/
+# demo videos (demo_record.py): they show you, keep them private
+demos/

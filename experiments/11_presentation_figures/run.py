@@ -1,6 +1,8 @@
 #!/usr/bin/env python
-"""Every up-to-date number and graph in the presentation, for the CURRENT finger model (extra trees, 104 features,
-"always name a finger"). Writes numbers.json and figs/*.png here.
+"""Every up-to-date number and graph in the presentation, for the CURRENT finger model ("mix": extra trees on 104
+features decide IF a finger moves; extra trees + logistic regression on 655 features, incl. 1.5 s of between-axis
+history, decide WHICH). Writes numbers.json and figs/*.png here. The sample-rate chart still uses the first design
+(104 features, extra trees only): the history features need frequencies that 104 and 208 samples/s cannot hold.
 
 "Unseen session" = train on jay's other sessions, test on one the model never saw (main, day2, day3, day4, day5; takes
 rated usable; windows from 3 s into each take). "Which finger" is tested on main, day2 and day3 (day4/day5 have only
@@ -36,6 +38,7 @@ sys.path.insert(0, str(ROOT / "testing" / "fingerMotion"))
 import dsp  # noqa: E402
 import quality  # noqa: E402
 from dataio import DATA, Recording, load_all  # noqa: E402
+import features  # noqa: E402
 from features import build_dataset  # noqa: E402
 from labels import FINGERS  # noqa: E402
 
@@ -81,14 +84,17 @@ def recs(tag):
     return _recs[tag]
 
 
-def dataset(tag, win=0.5, k=1):
-    """All windows of a session + a mask of those starting >= 3 s into their take + take kind + camera flag."""
-    key = (tag, win, k)
+def dataset(tag, win=0.5, k=1, hist=0.0):
+    """All windows of a session + a mask of those starting >= 3 s into their take + take kind + camera flag.
+    hist > 0 adds the between-axis history features over that many seconds."""
+    key = (tag, win, k, hist)
     if key not in _sets:
+        if hist:
+            features.HIST_S = hist
         parts = []
         for r0 in recs(tag):
             r = decimated(r0, k)
-            ds = build_dataset([r], win, 0.1, "cam", 0.15, rich=True, shape=True)
+            ds = build_dataset([r], win, 0.1, "cam", 0.15, rich=True, shape=True, history=hist > 0)
             starts = np.arange(len(ds.y1)) * max(1, int(round(0.1 * r.fs)))
             parts.append(dict(X=ds.X, y1=ds.y1, A=ds.A, D=ds.D, late=r.t[starts] - r.t[0] >= 3.0,
                               cam=np.full(len(ds.y1), r0.has_cam and r0.kind == "finger"),
@@ -98,7 +104,7 @@ def dataset(tag, win=0.5, k=1):
 
 
 def cols(name):
-    return {"band": slice(0, 64), "signed": slice(64, 88), "both": slice(0, 88), "all": slice(None)}[name]
+    return {"band": slice(0, 64), "signed": slice(64, 88), "both": slice(0, 88), "all": slice(0, 104), "which": slice(88, None)}[name]
 
 
 def make(model):
@@ -109,18 +115,38 @@ def make(model):
     return HistGradientBoostingClassifier(max_iter=80, max_depth=4, learning_rate=0.1, random_state=0)
 
 
-def fit_split(test_tag, win=0.5, k=1, feats="all", model="trees", pick_one=True):
-    """Train on the other sessions, predict the late windows of `test_tag`."""
-    tr = [dataset(t, win, k) for t in SESSIONS if t != test_tag]
+def logistic():
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+
+    return make_pipeline(StandardScaler(), LogisticRegression(C=0.003, max_iter=3000))
+
+
+def finger_probability(kind, X, y, Xt):
+    """The app's "which finger" step. kind: mix (average of both) | trees | logreg."""
+    ms = ([make("trees")] if kind != "logreg" else []) + ([logistic()] if kind != "trees" else [])
+    return np.mean([m.fit(X, y).predict_proba(Xt) for m in ms], axis=0)
+
+
+def fit_split(test_tag, win=0.5, k=1, feats="all", model="trees", pick_one=True, finger=None, hist=1.5):
+    """Train on the other sessions, predict the late windows of `test_tag`. finger=None: the first design (the same
+    features and model for both steps). finger="mix"/"trees"/"logreg": the current design's separate finger step."""
+    h = hist if finger else 0.0
+    tr = [dataset(t, win, k, h) for t in SESSIONS if t != test_tag]
     X, y1, A = (np.concatenate([d[a] for d in tr]) for a in ("X", "y1", "A"))
-    te = dataset(test_tag, win, k)
+    te = dataset(test_tag, win, k, h)
     late = te["late"]
     c = cols(feats)
     Xt = te["X"][late][:, c]
-    X = X[:, c]
-    p1 = make(model).fit(X, y1).predict(Xt)
+    p1 = make(model).fit(X[:, c], y1).predict(Xt)
     fin = y1 == 1
-    prob = np.stack([make(model).fit(X[fin], A[fin, j]).predict_proba(Xt)[:, 1] for j in range(5)], axis=1)
+    if finger:
+        cf = cols("which")
+        prob = np.stack([finger_probability(finger, X[fin][:, cf], A[fin, j], te["X"][late][:, cf])[:, 1]
+                         for j in range(5)], axis=1)
+    else:
+        prob = np.stack([make(model).fit(X[fin][:, c], A[fin, j]).predict_proba(Xt)[:, 1] for j in range(5)], axis=1)
     act = (prob > 0.5) & (p1 == 1)[:, None]
     if pick_one:
         none = (p1 == 1) & ~act.any(axis=1)
@@ -143,13 +169,17 @@ def moved_f1(parts):
 
 
 # ----------------------------------------------------------------------------- parts
+def current(test_tag):
+    return fit_split(test_tag, finger="mix")
+
+
 def part_results():
     """Headline numbers for the current app model."""
     from sklearn.ensemble import HistGradientBoostingRegressor
     from sklearn.metrics import f1_score
 
     with ProcessPoolExecutor(WORKERS) as pool:
-        res = dict(zip(SESSIONS, pool.map(fit_split, SESSIONS)))
+        res = dict(zip(SESSIONS, pool.map(current, SESSIONS)))
     # no-learning baselines on exactly the same windows
     det, truth = [], []
     for t in SESSIONS:
@@ -193,13 +223,15 @@ def part_results():
     print(json.dumps(out, indent=2))
 
 
-WHY = [("Sample rate", [("416 Hz\n(used)", {}), ("208 Hz", dict(k=2)), ("104 Hz", dict(k=4))]),
-       ("Window", [("0.25 s", dict(win=0.25)), ("0.5 s\n(used)", {}), ("1 s", dict(win=1.0))]),
-       ("Features", [("band\n(64)", dict(feats="band")), ("signed\n(24)", dict(feats="signed")),
-                     ("both\n(88)", dict(feats="both")), ("+ shape\n(104, used)", {})]),
-       ("Model", [("boosting\n(before)", dict(model="boost", feats="both", pick_one=False)),
-                  ("boosting\n+ pick one", dict(model="boost", feats="both")),
-                  ("extra trees\n(used)", {})])]
+MIX = dict(finger="mix")
+NL = chr(10)
+WHY = [("Sample rate (first design)", [(f"416 Hz{NL}(used)", {}), ("208 Hz", dict(k=2)), ("104 Hz", dict(k=4))]),
+       ("Window", [("0.25 s", dict(win=0.25, **MIX)), (f"0.5 s{NL}(used)", MIX), ("1 s", dict(win=1.0, **MIX))]),
+       ("History for which finger", [(f"none{NL}(before)", {}), ("0.5 s", dict(hist=0.5, **MIX)),
+                                     ("1 s", dict(hist=1.0, **MIX)), (f"1.5 s{NL}(used)", MIX),
+                                     ("3 s", dict(hist=3.0, **MIX))]),
+       ("Which-finger model", [(f"extra{NL}trees", dict(finger="trees")),
+                               (f"logistic{NL}regression", dict(finger="logreg")), (f"average{NL}(used)", MIX)])]
 
 
 def why_job(args):
@@ -225,7 +257,7 @@ def part_why():
             table.append(dict(group=group, setting=label.replace("\n", " "), which_f1=float(np.mean(which_f1(parts))),
                               moved_f1=moved_f1(parts)))
     store("why", table)
-    fig, axes = plt.subplots(1, 4, figsize=(15, 4.3), sharey=True, gridspec_kw={"width_ratios": [3, 3, 4, 3.4]})
+    fig, axes = plt.subplots(1, 4, figsize=(15.4, 4.3), sharey=True, gridspec_kw={"width_ratios": [3, 3, 4.8, 3.4]})
     for ax, (group, items) in zip(axes, WHY):
         vals = [r["which_f1"] for r in table if r["group"] == group]
         x = np.arange(len(vals))
@@ -234,7 +266,7 @@ def part_why():
             ax.text(xi, v + 0.008, f"{v:.2f}", ha="center", fontsize=13, color=INK)
         ax.set_xticks(x, [label for label, _ in items], fontsize=11)
         ax.set_title(group)
-        ax.set_ylim(0, 0.65)
+        ax.set_ylim(0, 0.72)
     axes[0].set_ylabel("which finger: mean F1")
     fig.savefig(FIGS / "why.png")
     plt.close(fig)
@@ -248,7 +280,7 @@ def part_tsne():
     from sklearn.metrics import silhouette_score
     from sklearn.preprocessing import StandardScaler
 
-    ds = [dataset(t) for t in SESSIONS]
+    ds = [dataset(t, hist=1.5) for t in SESSIONS]
     X, y1, A, late, kind = (np.concatenate([d[a] for d in ds]) for a in ("X", "y1", "A", "late", "kind"))
     X, y1, A, kind = X[late], y1[late], A[late], kind[late]
     names = ["still", *FINGERS, "several fingers", "hand only"]
@@ -264,7 +296,7 @@ def part_tsne():
     colours = [GREY, "#2f7de1", "#f47230", "#12a886", "#f2a600", "#e0679c", "#6a4ce2", "#117a22"]
     fig, axes = plt.subplots(1, 2, figsize=(12.6, 4.9))
     sil = {}
-    for ax, (title, c) in zip(axes, (("Band power only (64)", cols("band")), ("Current features (104)", cols("all")))):
+    for ax, (title, c) in zip(axes, (("Finger-or-not inputs (104)", cols("all")), ("Which-finger inputs (655)", cols("which")))):
         Z = StandardScaler().fit_transform(np.nan_to_num(X[:, c]))
         fingers = np.flatnonzero((lab >= 1) & (lab <= 5))
         sub = rng.choice(fingers, min(4000, len(fingers)), replace=False)
@@ -286,9 +318,10 @@ def part_tsne():
 # ---- mounts and people: Gavin's protocol (experiments/06 E, F) with the app's current classifier and features
 def one_finger_windows(subject, root, tag):
     rs = [r for r in load_all(root, [subject], [tag]) if r.rate_hz == 416]
-    ds = build_dataset(rs, 0.5, 0.1, "cam", 0.15, rich=True, shape=True)
+    features.HIST_S = 1.5
+    ds = build_dataset(rs, 0.5, 0.1, "cam", 0.15, rich=True, shape=True, history=True)
     m = (ds.y1 == 1) & (ds.A.sum(axis=1) == 1)
-    return np.nan_to_num(ds.X[m]), ds.A[m].argmax(axis=1), ds.rec[m]
+    return np.nan_to_num(ds.X[m][:, cols("which")]), ds.A[m].argmax(axis=1), ds.rec[m]
 
 
 def cross(groups: dict):
@@ -299,15 +332,17 @@ def cross(groups: dict):
     M = np.zeros((len(keys), len(keys)))
     for i, a in enumerate(keys):
         Xa, ya, ga = groups[a]
-        full = make("trees").fit(Xa, ya)
+        def predict(X, y, Xt):
+            return np.unique(y)[finger_probability("mix", X, y, Xt).argmax(axis=1)]
+
         for j, b in enumerate(keys):
             Xb, yb, _ = groups[b]
             if a == b:
                 pred = np.empty_like(ya)
                 for tr, te in GroupKFold(min(5, len(np.unique(ga)))).split(Xa, ya, ga):
-                    pred[te] = make("trees").fit(Xa[tr], ya[tr]).predict(Xa[te])
+                    pred[te] = predict(Xa[tr], ya[tr], Xa[te])
             else:
-                pred = full.predict(Xb)
+                pred = predict(Xa, ya, Xb)
             M[i, j] = f1_score(yb, pred, average="macro", zero_division=0)
     return keys, M
 

@@ -42,11 +42,10 @@ def main():
                     help="signed/orientation features (fingerMotion default). --no-rich = band powers only, "
                          "less thrown off by turning the hand, usually less accurate")
     ap.add_argument("--out", help="save the model to this file instead of app/models/ (which makes it the app's default)")
-    ap.add_argument("--model", choices=["trees", "boost", "mix"], default="trees",
-                    help="trees: extra trees, extra board-position-tolerant features, always names a finger when it "
-                         "sees finger movement (experiments/07). boost: the earlier gradient boosting model. mix: trees decide "
-                         "IF a finger moves, trees + logistic regression on 1.5 s of between-axis features decide WHICH "
-                         "(experiments/12_overnight; not yet confirmed live)")
+    ap.add_argument("--model", choices=["mix", "trees", "boost"], default="mix",
+                    help="mix (default): trees decide IF a finger moves, trees + logistic regression on 1.5 s of "
+                         "between-axis features decide WHICH (experiments/12_overnight). trees: the previous model, "
+                         "extra trees for both steps (experiments/07). boost: the earlier gradient boosting model")
     ap.add_argument("--include-unusable", action="store_true", help="also train on takes rated unusable")
     ap.add_argument("--no-score", action="store_true", help="skip the cross-validated scores")
     a = ap.parse_args()
@@ -86,8 +85,9 @@ def main():
     mix = a.model == "mix"
     trees = a.model in ("trees", "mix")
     ds = build_dataset(recs, a.win, a.hop, "cam", 0.15, rich=a.rich, shape=trees, history=mix)
-    n_gate = 88 + 16 if trees else ds.X.shape[1]        # stage 1's features (mix: not the history ones)
-    n_reg = 88 if trees else ds.X.shape[1]              # stage 3 stays on the features it was tested with
+    n_old = 64 + (24 if a.rich else 0)                  # band power (+ signed) features, before the 16 shape ones
+    n_gate = n_old + 16 if trees else ds.X.shape[1]     # stage 1's features (mix: not the history ones)
+    n_reg = n_old if trees else ds.X.shape[1]           # stage 3 stays on the features it was tested with
 
     def classifier(X, y):
         if not trees:
@@ -105,7 +105,7 @@ def main():
         from sklearn.linear_model import LogisticRegression
         from sklearn.pipeline import make_pipeline
         from sklearn.preprocessing import StandardScaler
-        X = X[:, 88:]                                   # board-position-tolerant + history features
+        X = X[:, n_old:]                                # board-position-tolerant + history features
         return [classifier(X, y), make_pipeline(StandardScaler(), LogisticRegression(C=0.003, max_iter=3000)).fit(X, y)]
 
     clf1 = classifier(ds.X[:, :n_gate], ds.y1) if len(np.unique(ds.y1)) > 1 else None
@@ -121,7 +121,7 @@ def main():
     fs = float(np.mean([r.fs for r in recs]))
     model = dict(fs=fs, win=a.win, hop=a.hop, rich=a.rich, clf1=clf1, clf2=clf2, reg3=reg3, n_features=ds.X.shape[1],
                  shape=trees, pick_one=trees, reg_features=n_reg, model=a.model, history=mix,
-                 stage1_features=n_gate if mix else None, finger_features_from=88 if mix else None,
+                 stage1_features=n_gate if mix else None, finger_features_from=n_old if mix else None,
                  subject=a.subject, n_recordings=len(recs), n_windows=len(ds.X), trained=time.strftime("%Y-%m-%d %H:%M"))
     import joblib
     MODELS.mkdir(exist_ok=True)

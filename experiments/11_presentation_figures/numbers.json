@@ -20,15 +20,15 @@
     "moved_f1": 0.8403570144178899,
     "detector_f1": 0.7781522720433344,
     "always_moved_f1": 0.7769069316400542,
-    "which_f1_mean": 0.446278143116723,
+    "which_f1_mean": 0.5719317308141818,
     "which_f1": {
-      "thumb": 0.43403205918618987,
-      "index": 0.58468720821662,
-      "middle": 0.47453736910055944,
-      "ring": 0.3333333333333333,
-      "pinky": 0.40480074574691216
+      "thumb": 0.6424478569791428,
+      "index": 0.6057513914656771,
+      "middle": 0.5401404917210236,
+      "ring": 0.5068974166039629,
+      "pinky": 0.564421497301103
     },
-    "exact_set": 0.35634105564843566,
+    "exact_set": 0.46859326486744685,
     "nmse_mean": 0.5804901518095371,
     "nmse": {
       "thumb": 0.6308469405433471,
@@ -48,19 +48,19 @@
   },
   "why": [
     {
-      "group": "Sample rate",
+      "group": "Sample rate (first design)",
       "setting": "416 Hz (used)",
       "which_f1": 0.446278143116723,
       "moved_f1": 0.8384707380116508
     },
     {
-      "group": "Sample rate",
+      "group": "Sample rate (first design)",
       "setting": "208 Hz",
       "which_f1": 0.42495269495973886,
       "moved_f1": 0.837953091684435
     },
     {
-      "group": "Sample rate",
+      "group": "Sample rate (first design)",
       "setting": "104 Hz",
       "which_f1": 0.42616249562648534,
       "moved_f1": 0.837620387618406
@@ -68,67 +68,73 @@
     {
       "group": "Window",
       "setting": "0.25 s",
-      "which_f1": 0.3933900928257347,
+      "which_f1": 0.4843829904854527,
       "moved_f1": 0.7137445887445888
     },
     {
       "group": "Window",
       "setting": "0.5 s (used)",
-      "which_f1": 0.446278143116723,
+      "which_f1": 0.5719317308141818,
       "moved_f1": 0.8384707380116508
     },
     {
       "group": "Window",
       "setting": "1 s",
-      "which_f1": 0.4512848171125608,
+      "which_f1": 0.6096641140020853,
       "moved_f1": 0.9152134305049453
     },
     {
-      "group": "Features",
-      "setting": "band (64)",
-      "which_f1": 0.3879707975560151,
-      "moved_f1": 0.8172117039586919
-    },
-    {
-      "group": "Features",
-      "setting": "signed (24)",
-      "which_f1": 0.46461653262934866,
-      "moved_f1": 0.8116009101777932
-    },
-    {
-      "group": "Features",
-      "setting": "both (88)",
-      "which_f1": 0.43559794657709583,
-      "moved_f1": 0.8312437504807323
-    },
-    {
-      "group": "Features",
-      "setting": "+ shape (104, used)",
+      "group": "History for which finger",
+      "setting": "none (before)",
       "which_f1": 0.446278143116723,
       "moved_f1": 0.8384707380116508
     },
     {
-      "group": "Model",
-      "setting": "boosting (before)",
-      "which_f1": 0.3819017729084161,
-      "moved_f1": 0.8383271156489299
+      "group": "History for which finger",
+      "setting": "0.5 s",
+      "which_f1": 0.5643278386810836,
+      "moved_f1": 0.8384707380116508
     },
     {
-      "group": "Model",
-      "setting": "boosting + pick one",
-      "which_f1": 0.42205190064725234,
-      "moved_f1": 0.8383271156489299
+      "group": "History for which finger",
+      "setting": "1 s",
+      "which_f1": 0.5659821578898003,
+      "moved_f1": 0.8384707380116508
     },
     {
-      "group": "Model",
-      "setting": "extra trees (used)",
-      "which_f1": 0.446278143116723,
+      "group": "History for which finger",
+      "setting": "1.5 s (used)",
+      "which_f1": 0.5719317308141818,
+      "moved_f1": 0.8384707380116508
+    },
+    {
+      "group": "History for which finger",
+      "setting": "3 s",
+      "which_f1": 0.5575101292214449,
+      "moved_f1": 0.8384707380116508
+    },
+    {
+      "group": "Which-finger model",
+      "setting": "extra trees",
+      "which_f1": 0.5316763224659844,
+      "moved_f1": 0.8384707380116508
+    },
+    {
+      "group": "Which-finger model",
+      "setting": "logistic regression",
+      "which_f1": 0.5652081402441068,
+      "moved_f1": 0.8384707380116508
+    },
+    {
+      "group": "Which-finger model",
+      "setting": "average (used)",
+      "which_f1": 0.5719317308141818,
       "moved_f1": 0.8384707380116508
     }
   ],
   "tsne_silhouette_5_fingers": {
-    "Band power only (64)": -0.056367730795150554,
-    "Current features (104)": -0.0662611620073361
+    "Finger-or-not inputs (104)": -0.059008066343459106,
+    "Which-finger inputs (655)": 0.026813989130122895
   },
   "mounts": {
     "keys": [
@@ -141,52 +147,52 @@
     ],
     "matrix": [
       [
-        0.447,
-        0.107,
-        0.133,
-        0.142,
-        0.371,
-        0.182
+        0.511,
+        0.065,
+        0.034,
+        0.134,
+        0.362,
+        0.141
       ],
       [
-        0.164,
-        0.253,
-        0.392,
-        0.393,
-        0.129,
-        0.156
+        0.026,
+        0.353,
+        0.869,
+        0.677,
+        0.068,
+        0.279
       ],
       [
-        0.095,
-        0.414,
-        0.161,
-        0.319,
-        0.149,
-        0.161
+        0.047,
+        0.663,
+        0.327,
+        0.721,
+        0.034,
+        0.144
       ],
       [
-        0.175,
-        0.345,
-        0.251,
-        0.184,
+        0.117,
+        0.593,
+        0.77,
+        0.367,
+        0.047,
+        0.359
+      ],
+      [
+        0.342,
         0.157,
-        0.196
+        0.081,
+        0.046,
+        0.526,
+        0.251
       ],
       [
-        0.248,
-        0.084,
-        0.148,
-        0.09,
-        0.205,
-        0.188
-      ],
-      [
-        0.166,
-        0.148,
-        0.127,
-        0.198,
-        0.248,
-        0.166
+        0.106,
+        0.337,
+        0.112,
+        0.278,
+        0.318,
+        0.395
       ]
     ]
   },
@@ -197,12 +203,12 @@
     ],
     "matrix": [
       [
-        0.447,
-        0.228
+        0.511,
+        0.159
       ],
       [
-        0.202,
-        0.544
+        0.078,
+        0.723
       ]
     ]
   }
