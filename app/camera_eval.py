@@ -5,7 +5,8 @@
   python camera_eval.py score <run folder>          score a saved run again, e.g. with other models
   python camera_eval.py run --port fake --cam fake  try it without any hardware
 
-During the run the camera window shows what to do, what the CAMERA sees moving and what the live MODEL says. The raw
+During the run the camera window shows what to do, what the CAMERA sees moving and what the live MODEL says. When an
+instruction ends, the answer shown for it is the one picked MOST OFTEN during it, not the last instant. The raw
 sensor and camera data are saved (app/eval_runs/, gitignored), and afterwards every model/setting is replayed over the
 SAME movements through the app's real live predictor, so the comparison between them is fair.
 
@@ -26,7 +27,7 @@ import sys
 import threading
 import time
 import warnings
-from collections import deque
+from collections import Counter, deque
 from pathlib import Path
 
 import numpy as np
@@ -87,6 +88,71 @@ class ScriptTimeline:
 def names(mask) -> str:
     on = [f for f, m in zip(SHORT, mask) if m]
     return "+".join(on) if on else "-"
+
+
+def most_picked(labels) -> str:
+    """The set of fingers named most often during an instruction, with its share of the time. If that is "nothing", the
+    most frequent real answer is added, so an occasional detection isn't invisible."""
+    if not labels:
+        return "?"
+    counts = Counter(labels)
+    top, n = counts.most_common(1)[0]
+    text = f"{'nothing' if top == '-' else top} {n / len(labels):.0%}"
+    if top == "-":
+        other = next(((k, v) for k, v in counts.most_common() if k not in ("-", "?")), None)
+        if other:
+            text += f" (then {other[0]} {other[1] / len(labels):.0%})"
+    return text
+
+
+class LiveCamera:
+    """Which fingers the camera sees moving right now, by the same rule as the scoring: positions re-anchored to this
+    run's still start, smoothed, and moving where the range over 0.5 s exceeds a threshold set from that still period."""
+
+    def __init__(self, calib: dict):
+        self.calib = calib
+        self.rest_angles, self.offset = [], None
+        self.threshold = np.full(5, 0.15)
+        self.frames: deque = deque()          # (time, angles) of the last 0.75 s
+        self.last_stamp = None
+
+    def add(self, now: float, stamp, angles, still: bool):
+        if stamp == self.last_stamp:
+            return
+        self.last_stamp = stamp
+        self.frames.append((now, np.array(angles, float)))
+        while self.frames and self.frames[0][0] < now - 0.75:
+            self.frames.popleft()
+        if still:
+            self.rest_angles.append((now, np.array(angles, float)))
+
+    def _positions(self, angles: np.ndarray) -> np.ndarray:
+        from scipy.ndimage import median_filter
+
+        offset = 0.0 if self.offset is None else self.offset
+        pos = np.array([camlib.angles_to_pos(a - offset, self.calib) for a in angles])
+        return median_filter(pos, size=(min(7, len(pos)) | 1, 1), mode="nearest")
+
+    def finish_rest(self):
+        if len(self.rest_angles) < 20:
+            return
+        times = np.array([t for t, _ in self.rest_angles])
+        angles = np.array([a for _, a in self.rest_angles])
+        self.offset = np.median(angles, axis=0) - np.array([self.calib[f]["rest"] for f in FINGERS])
+        far = [f"{f} {v:+.0f} deg" for f, v in zip(FINGERS, self.offset) if abs(v) > 20]
+        if far:      # in a run where this was -25..-45 deg the camera reported the wrong fingers moving
+            print(f"\n    WARNING: your rest pose looks unlike the camera calibration ({', '.join(far)}). Hold your hand to "
+                  "the camera as you did when calibrating, or stop (Ctrl+C) and run 2_calibrate_camera.cmd again.")
+        pos = self._positions(angles)
+        ranges = [np.ptp(pos[(times >= t - 0.5) & (times <= t)], axis=0) for t in times if t - times[0] >= 0.5]
+        if ranges:
+            self.threshold = np.clip(1.5 * np.percentile(ranges, 95, axis=0), 0.12, 0.25)
+
+    def moving(self, now: float):
+        recent = [a for t, a in self.frames if t >= now - 0.5]
+        if len(recent) < 5:
+            return None
+        return np.ptp(self._positions(np.array(recent)), axis=0) > self.threshold
 
 
 # ----------------------------------------------------------------------------- running a test
@@ -163,28 +229,49 @@ def run(a):
                         pos[SHORT.index(f)] = 0.5 - 0.4 * abs(np.sin(np.pi * (rel - s["t0"])))
             return pos
         cam.follow = follow
-    recent: deque = deque()
-    said_step = None
+    watcher = LiveCamera(cam.calib)
+    said_step, anchored, last_line = None, False, ""
+    tally: list[tuple[float, str, str]] = []      # (seconds since the first instruction, camera, model)
+
+    def conclude(done_step):
+        """The answer for a finished instruction: what was picked most often while it ran (edges left out)."""
+        if done_step is None or done_step["kind"] == "relax":
+            return None
+        picked = [(c, m) for t, c, m in tally if done_step["t0"] + SKIP_START_S <= t <= done_step["t1"] - SKIP_END_S]
+        cam_text = most_picked([c for c, _ in picked if c != "?"])
+        model_text = most_picked([m for _, m in picked if not m.startswith("learning")])
+        print("\r" + " " * 100 + f"\r    MOST PICKED   camera: {cam_text}\n                  model:  {model_text}")
+        return f"last: cam {cam_text} | model {model_text}"
+
     try:
         while (now := time.perf_counter()) < tm + total + POST_S:
             rel = now - tm
             step = next((s for s in script if s["t0"] <= rel < s["t1"]), None)
+            if rel >= -0.3 and not anchored:
+                watcher.finish_rest()
+                anchored = True
+            if step is None and said_step is not None and rel >= total:
+                last_line = conclude(said_step) or last_line
+                said_step = None
             if step is not None and step is not said_step:
+                last_line = conclude(said_step) or last_line
                 said_step = step
                 if hasattr(dev, "moving"):
                     dev.moving = step["kind"] in ("finger", "all", "hand", "finger+hand")
                 print(f"\n>>> {step['say']}  ({step['seconds']:.0f} s)", flush=True)
                 record.beep(1200 if step["kind"] != "relax" else 600, 80)
-            when, valid, ang = cam.latest
+            stamp, valid, ang = cam.latest
             if valid:
-                recent.append((now, camlib.angles_to_pos(ang, cam.calib)))
-            while recent and recent[0][0] < now - 0.5:
-                recent.popleft()
-            seen = names(np.ptp(np.array([p for _, p in recent]), axis=0) > 0.15) if len(recent) > 3 else "?"
+                watcher.add(now, stamp, ang, still=-PRE_S + 1.0 < rel < -0.3)
+            mask = watcher.moving(now) if valid else None
+            seen = "?" if mask is None else names(mask)
+            if step is not None:
+                tally.append((rel, seen, state["says"]))
             title = "HOLD STILL" if rel < 0 else (f"{step['say']}  [{step['t1'] - rel:.0f}]" if step else "done")
-            cam.overlay = [title, f"CAMERA sees: {seen if valid else 'NO HAND'}", f"MODEL says: {state['says']}"]
-            print(f"\r    camera: {seen:<34s} model: {state['says']:<34s}", end="", flush=True)
-            time.sleep(0.1)
+            cam.overlay = [title, f"CAMERA sees: {seen if valid else 'NO HAND'}", f"MODEL says: {state['says']}",
+                           *([last_line] if last_line else [])]
+            print(f"\r    now  camera: {seen:<30s} model: {state['says']:<30s}", end="", flush=True)
+            time.sleep(0.03)
     except KeyboardInterrupt:
         print("\n  stopped early - nothing saved")
         return None
@@ -265,6 +352,11 @@ def pct(num, den) -> str:
     return f"{num / den:.0%} ({int(den)})" if den else "-"
 
 
+def short_label(label: str) -> str:
+    return (label.replace("trees (fingers_jay_trees5)", "trees").replace("trees (fingers_jay_trees)", "trees")
+            .replace("boosting (fingers_jay_boost3)", "boosting").replace(", confidence ", " "))
+
+
 def score_run(run_dir: Path, configs) -> str:
     info = json.loads((run_dir / "script.json").read_text())
     script = info["script"]
@@ -281,7 +373,33 @@ def score_run(run_dir: Path, configs) -> str:
     kind = np.array([script[i]["kind"] if i >= 0 else "" for i in step])
     asked = np.array([[i >= 0 and f in script[i]["asked"] for f in SHORT] for i in step])
 
-    out = [f"# Camera-scored live test - {run_dir.name}", "",
+    answers = ["## What was picked most often during each instruction", "",
+               "The set of fingers named in the most windows of that instruction, and its share.", "",
+               "| instruction | camera | " + " | ".join(short_label(label) for label, *_ in results) + " |",
+               "|---|---|" + "---|" * len(results)]
+    for i, st in enumerate(script):
+        sel = (step == i) & cam_ok
+        if st["kind"] != "relax" and sel.any():
+            answers.append(f"| {st['say']} | {most_picked([names(m) for m in cam[sel]])} | "
+                           + " | ".join(most_picked([names(m) for m in act[sel]]) for _, act, *_ in results) + " |")
+    doubts = []
+    for j, f in enumerate(SHORT):
+        sel = np.array([i >= 0 and script[i]["kind"] == "finger" and script[i]["asked"] == [f] for i in step]) & cam_ok
+        if sel.any():
+            share = cam[sel].mean(axis=0)
+            if share.max() > share[j] + 0.1:
+                doubts.append(f"asked for {f}: the camera saw {f} move in {share[j]:.0%} of windows but "
+                              f"{SHORT[share.argmax()]} in {share.max():.0%}")
+    for name, kinds in (("still", ("still", "relax")), ("hand only", ("hand",))):
+        sel = np.isin(kind, kinds) & cam_ok
+        if sel.any() and cam[sel].mean(axis=0).max() > 0.1:
+            share = cam[sel].mean(axis=0)
+            doubts.append(f"{name}: the camera reported {SHORT[share.argmax()]} moving in {share.max():.0%} of windows")
+    if doubts:
+        answers += ["", "**Treat the camera columns with care in this run.** Either your fingers did move this way, or "
+                    "the camera misread them (it saves no video, so this report cannot tell which):", ""]
+        answers += [f"- {d}" for d in doubts]
+    out = [f"# Camera-scored live test - {run_dir.name}", "", *answers, "",
            f"Hand tracked well in {cam_ok[step >= 0].mean():.0%} of the scored windows (the others are left out). "
            f"Windows are 0.5 s, one every 0.1 s; the first {SKIP_START_S:g} s of each instruction is not scored. "
            "Numbers in brackets = windows; neighbouring windows overlap, so they are not independent trials.", "",
