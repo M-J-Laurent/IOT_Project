@@ -1,0 +1,18 @@
+{
+  "subject": "gavin",
+  "trained": "2026-11-29 19:56",
+  "n_recordings": 64,
+  "n_windows": 8048,
+  "n_features": 88,
+  "fs": 432.09378412534033,
+  "win": 0.5,
+  "hop": 0.1,
+  "rich": true,
+  "owner": "gavin",
+  "published": "2026-11-29 20:39",
+  "scikit_learn": "1.9.1",
+  "python": "3.14.3",
+  "size_mb": 3.64,
+  "note": "3-stage gradient boosting, rich features; board pins up (metal on skin) on the back of the hand; sessions mount-bare-1, mount-bare-2, mount-cloth-1, hand-1 (beep labels)",
+  "scores": "experiments/06: out-of-fold by recording on these sessions: finger-moved F1 0.89, which-finger macro F1 0.34 (SVM 0.42). Do not use with the board pins down (cross-mount ~0.1-0.15)."
+}

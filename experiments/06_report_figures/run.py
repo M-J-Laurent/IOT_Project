@@ -2,8 +2,8 @@
 """Every figure + table for the final report, straight from the recordings. Re-run it whenever new data lands.
 
   cd ~/Desktop/IOT_Project
-  app/.venv/bin/python experiments/03_report_figures/run.py            # everything (a few minutes)
-  app/.venv/bin/python experiments/03_report_figures/run.py --quick    # skip t-SNE and the why-ablations
+  app/.venv/bin/python experiments/06_report_figures/run.py            # everything (a few minutes)
+  app/.venv/bin/python experiments/06_report_figures/run.py --quick    # skip t-SNE and the why-ablations
 
 Reads every recording in app/finger_data/, testing/fingerMotion/data/ and shared/<owner>/data/, all subjects, all tags.
 Writes results.md (tables + what each one means), results.json and figs/*.png next to this file.
@@ -685,7 +685,7 @@ def main():
     t_start = time.time()
 
     say("# GloveSense: report results")
-    say(f"_generated {time.strftime('%Y-%m-%d %H:%M')} by experiments/03_report_figures/run.py_")
+    say(f"_generated {time.strftime('%Y-%m-%d %H:%M')} by experiments/06_report_figures/run.py_")
     say()
     recs = load([Path(d).resolve() for d in a.data], a.rate)
     if not recs:

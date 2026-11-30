@@ -1,5 +1,5 @@
 # GloveSense: report results
-_generated 2026-11-29 19:42 by experiments/03_report_figures/run.py_
+_generated 2026-11-29 19:42 by experiments/06_report_figures/run.py_
 
 Recordings: 200 at 416 Hz (of 200 found in app/finger_data, shared).
 | subject | tag (mount / session) | recordings |
