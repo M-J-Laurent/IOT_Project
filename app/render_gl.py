@@ -129,6 +129,12 @@ def run(ctl, duration: float | None = None, frames: int = 0, save: str | None = 
     info.setFont(mono)
     info.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.NoTextInteraction)
     layout.addWidget(keys)
+    banner = QtWidgets.QLabel("")
+    banner.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+    banner.setWordWrap(True)
+    banner.setStyleSheet("font-size: 24px; font-weight: bold; color: #07223d; background: #fbf3dc; padding: 8px;")
+    banner.setVisible(False)
+    layout.addWidget(banner)
     layout.addWidget(view, stretch=1)
     layout.addWidget(info)
     if recorder:
@@ -160,6 +166,10 @@ def run(ctl, duration: float | None = None, frames: int = 0, save: str | None = 
         if ctl.extent != state["extent"]:
             state["extent"] = ctl.extent
             view.setCameraPosition(distance=3.6 * ctl.extent)
+        message = ctl.banner() if hasattr(ctl, "banner") else ""
+        if message != banner.text():
+            banner.setText(message)
+            banner.setVisible(bool(message))
         view.update()
         if recorder:
             recorder.tick()

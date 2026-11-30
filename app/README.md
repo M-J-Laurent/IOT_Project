@@ -56,12 +56,28 @@ confidence setting is replayed over the same movements (default: extra trees at 
 and `app/eval_runs/<time>/report.md` is written. `python camera_eval.py score <run folder> --config <model>@<confidence>`
 scores a saved run again. Keep the hand in view, also while moving it. Runs are for testing only: don't train on them.
 
+## Quick finger calibration (each time you put the board on)
+With a "mix" model, `live --fingers trained` and the demo recorder start with a calibration after the still reference:
+for each finger in turn, 3 s to get ready, then 8 s curling and straightening **only that finger** (about 1 minute,
+then ~10 s of learning). Only the "which finger" step is re-fitted; "is a finger moving" is unchanged. Press **k** to
+skip or cancel it, or to redo it later; `--no-calibrate` turns the automatic start off. If a finger's movement is hardly
+noticed, the calibration is refused and the normal model stays.
+
+It needs `<model>.calibdata.npz` next to the model (`train_fingers.py` writes it; a model without one, such as a shared
+model, runs uncalibrated). The result is saved to `app/calibrations/` (gitignored) and fits only that wearing:
+```
+run.cmd live --fingers trained --finger-model calibrations/latest.joblib --no-calibrate     # reuse, board not moved
+..\testing\fingerMotion\scripts\6_camera_eval.cmd --live-model calibrations\latest.joblib --config models\fingers_jay_mix.joblib --config calibrations\latest.joblib
+```
+The second line scores calibrated against uncalibrated on the same movements. Tests so far: recorded sessions only
+(`../experiments/13_calibration`); not yet confirmed live.
+
 ## Record a demo video (your hand next to the 3D hand, no sound)
 Windows, needs `testing/fingerMotion/.venv` and a webcam. From the repo root:
 ```
 testing\fingerMotion\scripts\7_demo.cmd              # add --mirror for a mirror-image camera view
 ```
-Press `v` to start and stop recording, `q` to quit. Videos are saved in `app/demos/` (gitignored) as MP4. The camera
+It starts with the finger calibration (above); record after it says it's done. Press `v` to start and stop recording, `q` to quit. Videos are saved in `app/demos/` (gitignored) as MP4. The camera
 picture is only for the viewer; the model gets only the board's motion data. Nothing is re-timed or edited.
 
 ## Table mode: tracking where the hand goes

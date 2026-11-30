@@ -91,6 +91,9 @@ def caption(src) -> tuple[str, tuple]:
     model = src.model
     if getattr(src, "err", ""):
         return src.err[:70], (0, 0, 255)
+    step = src.banner()
+    if step:                                                # the calibration step, also visible if you record it
+        return step, GOLD
     if model.base_feat is None:
         return "Hold hand and fingers still: learning what 'still' looks like...", GOLD
     on = [f.upper() for f, a in zip(fingerlib.FINGERS, model.active) if a]
@@ -177,7 +180,11 @@ class Recorder:
         paste_fit(c, self._scene_image(), W // 2, TOP, W // 2, PANEL_H)
         cv2.line(c, (W // 2, TOP), (W // 2, TOP + PANEL_H), GREY, 2)
         text, color = caption(self.src)
-        centred(c, text, W // 2, TOP + PANEL_H + 52, 1.1, color)
+        fit = (W - 40) / max(1, cv2.getTextSize(text, FONT, 1.1, 2)[0][0])
+        centred(c, text, W // 2, TOP + PANEL_H + 52, 1.1 * min(1.0, fit), color)
+        cal = self.src.calibrator
+        if cal and cal.state == "done":
+            cv2.putText(c, "calibrated for this wearing", (16, H - 14), FONT, 0.55, GREY, 1, cv2.LINE_AA)
         centred(c, "red finger in the 3D view = the model says it is moving", W // 2, H - 14, 0.55, GREY, 1)
         return c
 
@@ -222,6 +229,7 @@ def main():
     ap.add_argument("--finger-model", help="which app/models/*.joblib (default: newest)")
     ap.add_argument("--finger-confidence", type=float, default=0.0)
     ap.add_argument("--left", action="store_true", help="draw a left hand")
+    ap.add_argument("--no-calibrate", action="store_true", help="don't start with the finger calibration (k starts it)")
     ap.add_argument("--mount", choices=list(MOUNTS), default="auto")
     ap.add_argument("--out", type=Path, help="video file (default: demos/demo_<time>.mp4)")
     ap.add_argument("--test-seconds", type=float, help=argparse.SUPPRESS)   # test: record this long, then close
@@ -240,9 +248,16 @@ def main():
         one_way = float(glove.ping_ms(20).min()) / 2000.0
         src = glovesense.make_source(a, glove.fs)
         print(f"Fingers: {src.name}  ({src.model.path.name})")
+        if not (args.no_calibrate or glove.fake or args.test_seconds):
+            if src.calibrator.available:
+                print(f"No finger calibration: {src.calibrator.available}")
+            else:
+                src.calibrator.auto = True
+                print("Finger calibration starts after the still reference (about 1 minute). Press k to skip it.")
         pipe = Pipeline(glove, glovesense.make_tracker(glove.fs, one_way), source=src, hist_s=0.5, spring_s=1.0)
         ctl = LiveController(a, pipe, glove, src)
         ctl.keys_help = ("[v] start / stop recording    [space] re-center and re-learn 'still' (keep still)    [q] quit\n"
+                         "[k] calibrate fingers again, or skip / cancel it\n"
                          "[m] hand drawn the wrong way round    [t] position on/off    mouse: drag to turn the 3D view, "
                          "scroll to zoom")
         rec = Recorder(cam, src, args.mirror, args.out, args.test_seconds)

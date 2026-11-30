@@ -12,3 +12,5 @@ results/live_latency.json
 eval_runs/
 # demo videos (demo_record.py): they show you, keep them private
 demos/
+# per-wearing finger calibrations (finger_calib.py): only fit one wearing
+calibrations/

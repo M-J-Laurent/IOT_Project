@@ -164,8 +164,22 @@ class ModelFingers:
         self.lock = threading.Lock()  # reset() comes from the window's key handler, infer() from the worker
         self.pos = np.full(5, 0.5)
         self.err = ""
+        self.calibrator = None
+        if which == "trained":
+            from finger_calib import Calibrator
+            self.calibrator = Calibrator(self.model)
+
+    def key(self, k: str):
+        if k == "k" and self.calibrator:
+            self.calibrator.toggle()
+
+    def banner(self) -> str:
+        """A big on-screen instruction (the calibration step), or ''."""
+        return self.calibrator.prompt() if self.calibrator else ""
 
     def reset(self):
+        if self.calibrator:
+            self.calibrator.cancel()
         with self.lock:
             if hasattr(self.model, "reset"):
                 self.model.reset()
@@ -187,6 +201,8 @@ class ModelFingers:
                 out = self.model.predict(seg, dt=dt) if self.takes_dt else self.model.predict(seg)
                 self.pos = np.clip(np.asarray(out, float).reshape(5), 0, 1)
                 self.err = ""
+                if self.calibrator:
+                    self.calibrator.add(dt)
             except Exception as e:  # keep the demo alive, show the problem on screen
                 self.err = f"model error: {e}"
 

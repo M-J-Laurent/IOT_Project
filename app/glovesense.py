@@ -258,6 +258,14 @@ def cmd_live(a):
     tracker = make_tracker(g.fs / a.hand_decimate, one_way, table=a.table, flat=True)  # setup starts on the table
     src = make_source(a, g.fs)
     print(f"Fingers: {src.name}   renderer: {kind}")
+    if getattr(src, "calibrator", None):
+        # asked for with --calibrate; otherwise offered on a normal run with the real board (not bench / replay / fake)
+        wanted = a.calibrate or (a.cmd == "live" and not (a.no_calibrate or g.fake or a.duration or a.frames))
+        if wanted and not src.calibrator.available:
+            src.calibrator.auto = True
+            print("Finger calibration starts after the still reference (about 1 minute). Press k to skip it.")
+        elif wanted:
+            print(f"No finger calibration: {src.calibrator.available}")
     pipe = Pipeline(g, tracker, source=src, hist_s=0.5, hand_factor=a.hand_decimate, log_path=a.log,
                     spring_s=0.0 if (a.free_position or a.table) else a.spring)
     ctl = LiveController(a, pipe, g, src)
@@ -353,6 +361,9 @@ def main():
                         "About 0.6 or 0.7 for the extra-trees model: fewer false fingers when only the hand moves, more "
                         "real movements missed (experiments/10_hand_data)")
     p.add_argument("--log", help="also save the raw samples to this CSV")
+    p.add_argument("--no-calibrate", action="store_true",
+                   help="for --fingers trained: don't start the per-wearing finger calibration (k starts it any time)")
+    p.add_argument("--calibrate", action="store_true", help="start the finger calibration even with --port fake / replay")
     p.add_argument("--left", action="store_true", help="draw a left hand")
     p.add_argument("--mount", choices=list(MOUNTS), default="auto", help="how the board sits on the hand (key m cycles)")
     p.add_argument("--position", action="store_true", help="start with position shown (key t toggles; default: orientation only)")

@@ -128,6 +128,8 @@ class LiveController:
         self.last_t = time.perf_counter()
 
         keys = "[space] re-center at rest   [t] position on/off   [q] quit"
+        if a.fingers == "trained":
+            keys += "   [k] calibrate fingers (again) / cancel"
         if a.fingers == "keys":
             keys += "\n[1-5] curl thumb..pinky   [o] open   [f] fist   [r] rest"
         keys += "\n[m] hand drawn wrong way round? press m until it matches your hand"
@@ -207,6 +209,10 @@ class LiveController:
             self.show_pos = not self.show_pos
         elif key and hasattr(self.src, "key"):
             self.src.key(key)
+
+    def banner(self) -> str:
+        """A big instruction for the window (the finger calibration step), or ''."""
+        return self.src.banner() if hasattr(self.src, "banner") else ""
 
     # ------------------------------------------------------------------ one frame
     @staticmethod

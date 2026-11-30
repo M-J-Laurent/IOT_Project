@@ -115,6 +115,7 @@ class FingerPredictor:
         self.t_settle = 0.0     # sample time skipped while the hand settles
         self.t_base = 0.0       # sample time collected for the still baseline
         self.base_sig = self.base_feat = None
+        self.x = None           # features of the last prediction (for finger_calib.py)
         self.pos = np.full(5, 0.5)
         self.t_last = None      # wall clock, only used when the caller doesn't pass dt
         self.p1, self.active = 0, np.zeros(5, bool)
@@ -159,6 +160,7 @@ class FingerPredictor:
 
         dt = min(0.2, dt)
         x = (self._features(seg) - self.base_feat)[None, :]
+        self.x = x                                          # kept for the calibration step (finger_calib.py)
         self.p1, self.active = decide(self.m, x, self.min_conf)
         if self.mode == "integrate":
             xr = x[:, :self.m.get("reg_features") or x.shape[1]]  # stage 3 may use fewer features than stages 1-2

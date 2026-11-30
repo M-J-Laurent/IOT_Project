@@ -102,11 +102,8 @@ def main():
     def finger_models(X, y):
         if not mix:
             return classifier(X, y)
-        from sklearn.linear_model import LogisticRegression
-        from sklearn.pipeline import make_pipeline
-        from sklearn.preprocessing import StandardScaler
-        X = X[:, n_old:]                                # board-position-tolerant + history features
-        return [classifier(X, y), make_pipeline(StandardScaler(), LogisticRegression(C=0.003, max_iter=3000)).fit(X, y)]
+        from finger_calib import fit_finger_models       # shared with the live calibration step
+        return fit_finger_models(X[:, n_old:].astype(np.float32), y)   # board-position-tolerant + history features
 
     clf1 = classifier(ds.X[:, :n_gate], ds.y1) if len(np.unique(ds.y1)) > 1 else None
     fin = ds.y1 == 1
@@ -129,6 +126,9 @@ def main():
     out = Path(a.out) if a.out else MODELS / f"fingers_{a.subject}{suffix}.joblib"
     out.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(model, out, compress=3)
+    if mix:                                             # the live calibration step refits from these (finger_calib.py)
+        from finger_calib import data_path
+        np.savez_compressed(data_path(out), X=ds.X[fin, n_old:].astype(np.float32), A=ds.A[fin].astype(np.int8))
     missing = [f for f, c in zip(analyze.FINGERS, clf2) if c is None]
     print(f"Saved {out.name}: {len(recs)} recordings, {len(ds.X)} windows, measured {fs:.0f} samples/s"
           + (f". No 'which finger' model for: {', '.join(missing)} (record more of those)" if missing else ""))
