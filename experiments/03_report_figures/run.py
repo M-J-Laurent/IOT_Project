@@ -421,7 +421,7 @@ def part_d(recs: list[Recording], base: Tasks):
 
 # ---- E / F: train on one group (mount or person), test on another -----------------------------------------------
 def cross_matrix(t: Tasks, key: np.ndarray, title: str, fname: str, js_key: str):
-    keys = sorted(set(key))
+    keys = sorted(set(key[t.m_which]))
     ms = {SVM: models()[SVM], GBM: models()[GBM]}
     mats = {n: np.full((len(keys), len(keys)), np.nan) for n in ms}
     kw = key[t.m_which]
@@ -446,18 +446,20 @@ def cross_matrix(t: Tasks, key: np.ndarray, title: str, fname: str, js_key: str)
         table(["trained on \\ tested on", *keys], [[a, *mats[n][i]] for i, a in enumerate(keys)])
     JS[js_key] = {n: dict(keys=keys, matrix=np.where(np.isnan(v), None, v).tolist()) for n, v in mats.items()}
 
-    fig, axes = plt.subplots(1, 2, figsize=(4.0 * 2 + 0.4 * len(keys), 3.2 + 0.25 * len(keys)))
-    for ax, (n, M) in zip(axes, mats.items()):
+    fig, axes = plt.subplots(1, 2, figsize=(4.0 * 2 + 0.8 * len(keys), 3.2 + 0.25 * len(keys)), sharey=True)
+    fig.subplots_adjust(wspace=0.08)
+    for k, (ax, (n, M)) in enumerate(zip(axes, mats.items())):
         ax.imshow(np.nan_to_num(M, nan=0), cmap="Blues", vmin=0, vmax=1)
         for i in range(len(keys)):
             for j in range(len(keys)):
                 v = M[i, j]
                 ax.text(j, i, "-" if np.isnan(v) else f"{v:.2f}", ha="center", va="center", fontsize=8,
                         color="white" if (not np.isnan(v) and v > 0.55) else INK)
-        ax.set_xticks(range(len(keys)), keys, rotation=30)
+        ax.set_xticks(range(len(keys)), keys, rotation=30, ha="right")
         ax.set_yticks(range(len(keys)), keys)
         ax.set_xlabel("tested on")
-        ax.set_ylabel("trained on")
+        if k == 0:
+            ax.set_ylabel("trained on")
         ax.set_title(n)
         ax.grid(False)
     fig.suptitle(title, x=0.01, ha="left", fontsize=10, color=INK)
@@ -467,7 +469,7 @@ def cross_matrix(t: Tasks, key: np.ndarray, title: str, fname: str, js_key: str)
 def part_e(t: Tasks):
     say("## E. Mounting (train on one mount, test on another)")
     for subj in sorted(set(t.ds.subject)):
-        tags = sorted(set(t.ds.tag[t.ds.subject == subj]))
+        tags = sorted(x for x in set(t.ds.tag[t.ds.subject == subj]) if not x.startswith("hand"))
         if len(tags) < 2:
             say(f"_{subj}: only one mount recorded ({tags[0]}). Record more with "
                 f"`python finger_record.py session single --subject {subj} --speeds med --reps 5 --tag <mount>`._\n")
@@ -475,7 +477,7 @@ def part_e(t: Tasks):
         sel = t.ds.subject == subj
         sub = Tasks.__new__(Tasks)
         sub.ds, sub.X, sub.groups, sub.y_detect = t.ds, t.X, t.groups, t.y_detect
-        sub.m_which = t.m_which & sel
+        sub.m_which = t.m_which & sel & ~np.char.startswith(t.ds.tag.astype(str), "hand")
         sub.y_which = t.ds.A[sub.m_which].argmax(axis=1)
         cross_matrix(sub, t.ds.tag, f"{subj}: which finger, across mounts", f"E_mounts_{subj}.png", f"E_{subj}")
 
@@ -555,8 +557,12 @@ def finger_style_features(recs: list[Recording], y_len: int) -> np.ndarray:
     return out
 
 
-def part_h(recs: list[Recording], quick: bool):
+def part_h(all_recs: list[Recording], quick: bool, subject: str, tags: list[str]):
     say("## H. Hand-motion type (Lab 9 + 10 on the hand signal)")
+    recs = [r for r in all_recs if r.subject == subject and r.tag in tags]
+    say(f"Main result: {subject}, session(s) {', '.join(tags)} ({len(recs)} recordings, one person, one mount). "
+        f"Pooled data is compared at the end.")
+    say()
     X, y, g = hand_dataset(recs)
     present = sorted(set(y))
     if len(present) < 3:
@@ -597,7 +603,9 @@ def part_h(recs: list[Recording], quick: bool):
     table(["rank", "feature", "ANOVA F"], [[i + 1, names[j], float(F[j])] for i, j in enumerate(top)])
 
     Xfinger = finger_style_features(recs, len(y))
-    sets = {"time-domain only": X[:, :24], "frequency only (0.3-16 Hz)": X[:, 24:], "both (designed)": X,
+    inv = [i for i, n in enumerate(names) if n.startswith(("|a|", "|g|"))]
+    sets = {"time-domain only": X[:, :24], "frequency only (0.3-16 Hz)": X[:, 24:],
+            "orientation-free (|a|, |g| only)": X[:, inv], "both (designed)": X,
             "finger features (2 Hz+) instead": Xfinger}
     rows, res = [], {}
     for name, m in models().items():
@@ -644,6 +652,22 @@ def part_h(recs: list[Recording], quick: bool):
         ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), markerscale=2)
         save(fig, "H_hand_tsne.png")
 
+    say("Does one model work across people and mounts? (SVM, designed features, folds grouped by recording)")
+    others = sorted({r.subject for r in all_recs} - {subject})
+    cases = [(f"{subject}, {', '.join(tags)} (main result)", recs),
+             (f"{subject}, all sessions/mounts pooled", [r for r in all_recs if r.subject == subject]),
+             *[(f"{o} only", [r for r in all_recs if r.subject == o]) for o in others],
+             ("everyone pooled", all_recs)]
+    rows = []
+    for label, rs in cases:
+        Xa, ya, ga = hand_dataset(rs)
+        if len(set(ya)) < 3:
+            continue
+        pa = oof(models()[SVM], Xa, ya, ga)
+        rows.append([label, len(ya), f1_score(ya, pa, average="macro", labels=sorted(set(ya)), zero_division=0)])
+    table(["data", "windows", "macro F1"], rows)
+    JS["H_generalisation"] = {r[0]: float(r[2]) for r in rows}
+
 
 # ---- main --------------------------------------------------------------------------------------------------------
 def main():
@@ -652,6 +676,9 @@ def main():
     ap.add_argument("--rate", type=int, default=416, help="only recordings made at this sensor rate")
     ap.add_argument("--quick", action="store_true", help="skip t-SNE and the why-ablations")
     ap.add_argument("--parts", default="ABCDEFH", help="which parts to run, e.g. --parts CE")
+    ap.add_argument("--core-tags", default="main", help="normal-mount sessions used for parts A-D and F")
+    ap.add_argument("--hand-subject", default="gavin", help="part H: whose hand-motion data is the main result")
+    ap.add_argument("--hand-tags", default="hand-1", help="part H: which session(s), comma list (one mount)")
     a = ap.parse_args()
     warnings.filterwarnings("ignore")
     FIGS.mkdir(parents=True, exist_ok=True)
@@ -663,27 +690,35 @@ def main():
     recs = load([Path(d).resolve() for d in a.data], a.rate)
     if not recs:
         raise SystemExit("No recordings found.")
-    finger_recs = recs
-    t = Tasks(finger_recs) if set(a.parts) & set("BCDEF") else None
+    core_tags = a.core_tags.split(",")
+    core = [r for r in recs if r.tag in core_tags]
+    say(f"Parts A-D and F use the normal-mount sessions only ({', '.join(core_tags)}: {len(core)} recordings), "
+        f"because part E shows that models do not carry over between mounts. Part E uses every mount session.")
+    say()
+    t = Tasks(core) if set(a.parts) & set("BCDF") else None
     if "A" in a.parts:
-        part_a(recs)
+        part_a(core)
     if "B" in a.parts:
         part_b(t, a.quick)
     if "C" in a.parts:
-        part_c(finger_recs, t)
+        part_c(core, t)
     if "D" in a.parts and not a.quick:
-        part_d(finger_recs, t)
+        part_d(core, t)
     if "E" in a.parts:
-        part_e(t)
+        multi = {r.subject for r in recs if not r.tag.startswith("hand")}
+        multi = {sj for sj in multi if len({r.tag for r in recs if r.subject == sj and not r.tag.startswith("hand")}) > 1}
+        part_e(Tasks([r for r in recs if not r.tag.startswith("hand") and r.subject in multi]) if multi else t)
     if "F" in a.parts:
         part_f(t)
     if "H" in a.parts:
-        part_h(recs, a.quick)
+        part_h(recs, a.quick, a.hand_subject, a.hand_tags.split(","))
 
     say(f"_took {time.time() - t_start:.0f} s_")
-    (OUT / "results.md").write_text("\n".join(MD) + "\n")
-    (OUT / "results.json").write_text(json.dumps(JS, indent=1, default=float))
-    print(f"\nwrote {OUT / 'results.md'} and {len(list(FIGS.glob('*.png')))} figures in {FIGS}")
+    full = a.parts == "ABCDEFH" and not a.quick  # partial runs must not overwrite the full results
+    stem = "results" if full else "results_partial"
+    (OUT / f"{stem}.md").write_text("\n".join(MD) + "\n")
+    (OUT / f"{stem}.json").write_text(json.dumps(JS, indent=1, default=float))
+    print(f"\nwrote {OUT / (stem + '.md')} and {len(list(FIGS.glob('*.png')))} figures in {FIGS}")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,402 @@
+{
+ "A": {
+  "accelerometer": {
+   "peak": "1.7 Hz",
+   "above26": 0.1499385620859539,
+   "above52": 0.03576390621727045,
+   "above104": 0.006304218768928253
+  },
+  "gyroscope": {
+   "peak": "1.7 Hz",
+   "above26": 0.016361428453838985,
+   "above52": 0.002754287339602095,
+   "above104": 0.000250851394757118
+  }
+ },
+ "B_top_features": [
+  [
+   "corr_gYZ",
+   379.09047862660327
+  ],
+  [
+   "std_gZ",
+   272.1789131964875
+  ],
+  [
+   "std_aX",
+   250.76255550111307
+  ],
+  [
+   "corr_gXY",
+   210.95763655014002
+  ],
+  [
+   "std_aY",
+   143.93550217118235
+  ],
+  [
+   "gX_b7",
+   122.92804328979842
+  ],
+  [
+   "std_gY",
+   105.43391652267144
+  ],
+  [
+   "corr_aXY",
+   102.53755093759968
+  ],
+  [
+   "std_aZ",
+   101.94241445289478
+  ],
+  [
+   "aX_b3",
+   101.77706758701956
+  ],
+  [
+   "gyr_b7",
+   99.87409331692292
+  ],
+  [
+   "corr_gXZ",
+   99.38996895062729
+  ]
+ ],
+ "B_silhouette": {
+  "band": -0.0784707531495274,
+  "signed": -0.0895789351855368,
+  "both": -0.08364936416271132
+ },
+ "C": {
+  "detector_detect_f1": 0.7622977172864644,
+  "SVM (RBF)": {
+   "detect_f1": 0.7805731523378582,
+   "which_macro_f1": 0.5560772911359861,
+   "which_per_finger": {
+    "thumb": 0.4940577249575552,
+    "index": 0.7406444906444907,
+    "middle": 0.4920581277458601,
+    "ring": 0.44308943089430897,
+    "pinky": 0.6105366814377154
+   }
+  },
+  "SVM (linear)": {
+   "detect_f1": 0.7728090157055509,
+   "which_macro_f1": 0.47245804706237243,
+   "which_per_finger": {
+    "thumb": 0.41305245766212306,
+    "index": 0.6548378153590241,
+    "middle": 0.3651226158038147,
+    "ring": 0.3459812321501428,
+    "pinky": 0.5832961143367574
+   }
+  },
+  "Gradient boosting (app)": {
+   "detect_f1": 0.7967762509421928,
+   "which_macro_f1": 0.54525275361922,
+   "which_per_finger": {
+    "thumb": 0.48825065274151436,
+    "index": 0.7714663143989432,
+    "middle": 0.5160887222742893,
+    "ring": 0.43611584327086883,
+    "pinky": 0.5143422354104846
+   }
+  },
+  "Logistic regression": {
+   "detect_f1": 0.7734128166915052,
+   "which_macro_f1": 0.46436611998828337,
+   "which_per_finger": {
+    "thumb": 0.38893476465730803,
+    "index": 0.638212546548267,
+    "middle": 0.379806084921431,
+    "ring": 0.3313562672993278,
+    "pinky": 0.5835209365150833
+   }
+  },
+  "Majority class (floor)": {
+   "detect_f1": 0.7349487884086935,
+   "which_macro_f1": 0.0839351851851852,
+   "which_per_finger": {
+    "thumb": 0.0,
+    "index": 0.41967592592592595,
+    "middle": 0.0,
+    "ring": 0.0,
+    "pinky": 0.0
+   }
+  }
+ },
+ "D": [
+  {
+   "group": "sample rate",
+   "setting": "416 Hz (used)",
+   "SVM (RBF)|detect_f1": 0.7805731523378582,
+   "SVM (RBF)|which_macro_f1": 0.5560772911359861,
+   "Gradient boosting (app)|detect_f1": 0.7967762509421928,
+   "Gradient boosting (app)|which_macro_f1": 0.54525275361922
+  },
+  {
+   "group": "sample rate",
+   "setting": "208 Hz",
+   "SVM (RBF)|detect_f1": 0.7767241379310345,
+   "SVM (RBF)|which_macro_f1": 0.5488015478688875,
+   "Gradient boosting (app)|detect_f1": 0.8008719217626958,
+   "Gradient boosting (app)|which_macro_f1": 0.5216363949673897
+  },
+  {
+   "group": "sample rate",
+   "setting": "104 Hz",
+   "SVM (RBF)|detect_f1": 0.7737882613783335,
+   "SVM (RBF)|which_macro_f1": 0.4971699769368695,
+   "Gradient boosting (app)|detect_f1": 0.7975877716742298,
+   "Gradient boosting (app)|which_macro_f1": 0.5120026947003391
+  },
+  {
+   "group": "window",
+   "setting": "0.25 s",
+   "SVM (RBF)|detect_f1": 0.6935435435435435,
+   "SVM (RBF)|which_macro_f1": 0.5707783176268693,
+   "Gradient boosting (app)|detect_f1": 0.7067726068861143,
+   "Gradient boosting (app)|which_macro_f1": 0.5673321612563986
+  },
+  {
+   "group": "window",
+   "setting": "0.5 s (used)",
+   "SVM (RBF)|detect_f1": 0.7805731523378582,
+   "SVM (RBF)|which_macro_f1": 0.5560772911359861,
+   "Gradient boosting (app)|detect_f1": 0.7967762509421928,
+   "Gradient boosting (app)|which_macro_f1": 0.54525275361922
+  },
+  {
+   "group": "window",
+   "setting": "1.0 s",
+   "SVM (RBF)|detect_f1": 0.8478653036680698,
+   "SVM (RBF)|which_macro_f1": 0.6037490612653912,
+   "Gradient boosting (app)|detect_f1": 0.8717973555480215,
+   "Gradient boosting (app)|which_macro_f1": 0.5526868488257669
+  },
+  {
+   "group": "features",
+   "setting": "band power only",
+   "SVM (RBF)|detect_f1": 0.7847496115692602,
+   "SVM (RBF)|which_macro_f1": 0.4651735365871003,
+   "Gradient boosting (app)|detect_f1": 0.7994130263009369,
+   "Gradient boosting (app)|which_macro_f1": 0.42122294032651164
+  },
+  {
+   "group": "features",
+   "setting": "signed only",
+   "SVM (RBF)|detect_f1": 0.754650024473813,
+   "SVM (RBF)|which_macro_f1": 0.4865934606544181,
+   "Gradient boosting (app)|detect_f1": 0.7831234403110673,
+   "Gradient boosting (app)|which_macro_f1": 0.5094102637326344
+  },
+  {
+   "group": "features",
+   "setting": "both (used)",
+   "SVM (RBF)|detect_f1": 0.7805731523378582,
+   "SVM (RBF)|which_macro_f1": 0.5560772911359861,
+   "Gradient boosting (app)|detect_f1": 0.7967762509421928,
+   "Gradient boosting (app)|which_macro_f1": 0.54525275361922
+  }
+ ],
+ "E_gavin": {
+  "SVM (RBF)": {
+   "keys": [
+    "main",
+    "mount-bare-1",
+    "mount-bare-2",
+    "mount-cloth-1",
+    "mount-flipped-1",
+    "place-wrist-1"
+   ],
+   "matrix": [
+    [
+     0.48865143033601344,
+     0.17458219409657408,
+     0.18969816892317998,
+     0.0781353195717928,
+     0.18863845153227526,
+     0.14454384051002767
+    ],
+    [
+     0.13681410326283577,
+     0.3974797964398061,
+     0.3792235133443704,
+     0.38535916675914506,
+     0.13149701558182156,
+     0.143066119902658
+    ],
+    [
+     0.2895575212613917,
+     0.40563128972658935,
+     0.2606161953988041,
+     0.3574126531802377,
+     0.10173651093156184,
+     0.21656476051063184
+    ],
+    [
+     0.22437476339569723,
+     0.3615155210487583,
+     0.26075792231691763,
+     0.28623359670895837,
+     0.3039917664435955,
+     0.19702421418997676
+    ],
+    [
+     0.2271499020082614,
+     0.13247683447520814,
+     0.1379460860368751,
+     0.09413431451788953,
+     0.30959147897469236,
+     0.19858657173214178
+    ],
+    [
+     0.09426137121111125,
+     0.15239759426383823,
+     0.08984012173943523,
+     0.27273768603965587,
+     0.14506177839605144,
+     0.24299182264902042
+    ]
+   ]
+  },
+  "Gradient boosting (app)": {
+   "keys": [
+    "main",
+    "mount-bare-1",
+    "mount-bare-2",
+    "mount-cloth-1",
+    "mount-flipped-1",
+    "place-wrist-1"
+   ],
+   "matrix": [
+    [
+     0.4698905164734731,
+     0.14742605643656584,
+     0.15790184458973838,
+     0.1729132560692574,
+     0.2534754454464957,
+     0.16052847933036818
+    ],
+    [
+     0.14782561545808917,
+     0.3126801881942141,
+     0.25138256083627886,
+     0.38936377588344334,
+     0.1284382393681141,
+     0.26517093336423425
+    ],
+    [
+     0.1513480477855478,
+     0.48532832131815945,
+     0.20815814609861355,
+     0.4147332955140689,
+     0.13807898151993064,
+     0.17027840201790473
+    ],
+    [
+     0.15493666087914573,
+     0.34849388595517067,
+     0.3818394581736868,
+     0.24524264934752224,
+     0.20408751682113935,
+     0.17155091871728548
+    ],
+    [
+     0.3158895517848766,
+     0.08563366642478078,
+     0.12555545323050335,
+     0.10311637943918943,
+     0.210746128478569,
+     0.1796370202202126
+    ],
+    [
+     0.15378078211396687,
+     0.2671426246844696,
+     0.10449431353575407,
+     0.2365782816382173,
+     0.10068315641652395,
+     0.27283896453534917
+    ]
+   ]
+  }
+ },
+ "F": {
+  "SVM (RBF)": {
+   "keys": [
+    "gavin",
+    "jay"
+   ],
+   "matrix": [
+    [
+     0.48865143033601344,
+     0.17335550809205102
+    ],
+    [
+     0.25481877692628835,
+     0.5723040172236749
+    ]
+   ]
+  },
+  "Gradient boosting (app)": {
+   "keys": [
+    "gavin",
+    "jay"
+   ],
+   "matrix": [
+    [
+     0.4698905164734731,
+     0.23844708968428288
+    ],
+    [
+     0.19247953578784505,
+     0.5838532104020411
+    ]
+   ]
+  }
+ },
+ "H": {
+  "SVM (RBF)": {
+   "time-domain only": 0.7081159303524606,
+   "frequency only (0.3-16 Hz)": 0.6153470470463935,
+   "orientation-free (|a|, |g| only)": 0.6932101624058938,
+   "both (designed)": 0.6778957993761984,
+   "finger features (2 Hz+) instead": 0.35146663839411935
+  },
+  "SVM (linear)": {
+   "time-domain only": null,
+   "frequency only (0.3-16 Hz)": null,
+   "orientation-free (|a|, |g| only)": null,
+   "both (designed)": 0.8165641006083401,
+   "finger features (2 Hz+) instead": null
+  },
+  "Gradient boosting (app)": {
+   "time-domain only": null,
+   "frequency only (0.3-16 Hz)": null,
+   "orientation-free (|a|, |g| only)": null,
+   "both (designed)": 0.6690172536221141,
+   "finger features (2 Hz+) instead": null
+  },
+  "Logistic regression": {
+   "time-domain only": null,
+   "frequency only (0.3-16 Hz)": null,
+   "orientation-free (|a|, |g| only)": null,
+   "both (designed)": 0.7096738719689539,
+   "finger features (2 Hz+) instead": null
+  },
+  "Majority class (floor)": {
+   "time-domain only": null,
+   "frequency only (0.3-16 Hz)": null,
+   "orientation-free (|a|, |g| only)": null,
+   "both (designed)": 0.03225806451612903,
+   "finger features (2 Hz+) instead": null
+  }
+ },
+ "H_generalisation": {
+  "gavin, hand-1 (main result)": 0.6778957993761984,
+  "gavin, all sessions/mounts pooled": 0.5423547977738047,
+  "jay only": 0.30590524595017143,
+  "everyone pooled": 0.3018427518290054
+ }
+}
