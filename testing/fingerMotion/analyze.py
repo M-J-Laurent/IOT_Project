@@ -24,6 +24,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 import dsp
+import quality
 from dataio import DATA, SETTLE_S, Recording, load_all
 from features import build_dataset
 from labels import FINGERS
@@ -37,8 +38,17 @@ def select(args) -> list[Recording]:
     recs = load_all(DATA, args.subject.split(",") if args.subject else None, args.tags.split(",") if args.tags else None)
     if not recs:
         raise SystemExit("no recordings found (check --subject / --tags, or record some first)")
+    bad = []
+    if not getattr(args, "include_unusable", False):
+        recs, bad = quality.usable(recs)
+        if not recs:
+            raise SystemExit("every selected recording is rated unusable (python quality.py says why)")
     counts = Counter(f"{r.subject}/{r.tag}" for r in recs)
     print(f"{len(recs)} recordings: " + ", ".join(f"{k}={v}" for k, v in sorted(counts.items())))
+    if bad:
+        left = Counter(f"{r.tag} {r.kind}" for r, _ in bad)
+        print(f"left out {len(bad)} unusable takes (" + ", ".join(f"{k}: {v}" for k, v in sorted(left.items()))
+              + ") - reasons: python quality.py; keep them: --include-unusable")
     return recs
 
 
@@ -332,6 +342,8 @@ def main():
                                    "copies, ../../shared = everyone's)")
     ap.add_argument("--subject", help="comma list (default: all)")
     ap.add_argument("--tags", help="comma list (default: all)")
+    ap.add_argument("--include-unusable", action="store_true",
+                    help="also use takes that quality.py rates unusable (left out by default)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sp = sub.add_parser("spectra")
     sp.add_argument("--kinds", default="finger", help="comma list of: finger, finger+hand, hand, gesture (default: finger only)")

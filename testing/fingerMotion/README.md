@@ -44,6 +44,20 @@ Each set: 3 s rest (two warm-up beeps) → metronome-paced movement (one beep pe
 Always start and end with fingers at 0.5. Speeds (time between beeps): `slow` 1.0 s, `med` 0.5 s, `fast` 0.25 s.
 Keep/redo prompt shows the real sample rate, lost samples and a movement-vs-rest activity ratio, so bad takes are caught immediately.
 
+## Is a take good enough? (`quality.py`)
+Every take is judged right after recording: **good / marginal / unusable**, with the reasons. Categories: sensor data
+(lost samples, rate, gaps), clipping, **rest period still** (the reference everything is measured against), movement
+signal, camera tracking, and whether the camera saw the reps and range you were asked for. Each scores 0-100; any
+category at 0 means unusable, otherwise the score is the average of the two worst (< 40 unusable, < 75 marginal). Limits
+are in the `CHECKS` table in `quality.py`.
+- Unusable take: **Enter redoes it**; `k` keeps it, still marked unusable. A resumed `session` asks for it again.
+- `analyze.py` and `app/train_fingers.py` leave unusable takes out (both training **and testing**) and say how many.
+  Add `--include-unusable` to keep them. Scores with and without are not the same exam.
+- Older recordings: `python quality.py --subject jay --tags main,day2` reports; add `--write` to store the verdicts, which
+  makes a resumed session re-record the unusable ones.
+- Without a camera only the sensor checks run: they cannot tell whether you moved the right finger.
+- **For every take: hold still through the whole 3 s countdown, including takes with hand movement.**
+
 ## Webcam ground truth (optional, recommended for the position-regression data)
 MediaPipe Hands tracks the hand; each finger's total joint flexion is mapped to 0 / 0.5 / 1 using a per-subject calibration.
 ```powershell
