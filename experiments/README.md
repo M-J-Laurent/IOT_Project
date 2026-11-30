@@ -19,6 +19,7 @@ Numbers marked *one session* come from a single recording session by one person 
 | J | Is the scoring itself sound? | recall counted with +-0.15 s padding (old) vs unpadded | With padding, Bayesian search "reached" 0.92 held-out recall with a flickering detector (~41 false triggers/min); unpadded, with a trigger limit, 0.80 | Recall and false alarm are both scored on the unpadded output. Recall in D and I is not comparable | [first run](03_detector_search/results_first_run_flawed_scoring.md) |
 | K | Does a score from one session survive re-mounting the board? (`main` + `day2`, 25200 windows) | cross-validation leaving out takes vs leaving out a whole session | Takes -> session left out: stage 1 balanced accuracy 0.63 -> 0.57; finger F1 index 0.80 -> 0.73, thumb 0.63 -> 0.57, middle 0.63 -> 0.52, ring 0.51 -> 0.41, pinky 0.57 -> 0.53; exact finger set 0.31 -> 0.22; amount-of-motion correlation 0.58-0.71 -> 0.51-0.64. "Other motion" recognised: 36% -> 17% of windows | Report the leave-a-session-out numbers | `analyze.py --tags main,day2 baseline --cv tag` |
 | L | Camera calibration across sessions | one calibration file per person vs one per session | A new `camcalib` overwrote the file, so older sessions were silently re-labelled with the new calibration. The raw angle files showed all 54 `main` camera takes match the old one exactly | Calibration saved in every take and session folder | `dataio.py` |
+| M | Why did live and offline finger decisions differ? What should the live still reference be? | learned from the first sample (old) vs after a 0.5 s or 1 s wait vs the offline reference; replayed recordings, model tested on a session it had not seen | With the offline reference they agree 100%, so the reference was the whole difference. Old vs 1 s wait, finger-set agreement: 66.5% -> 94.8% (`day2`), 81.9% -> 97.5% (`main`). Mean finger F1 against the camera: 0.43 -> 0.48 (`day2`), 0.43 -> 0.46 (`main`); stage 1 balanced accuracy about unchanged (0.54 -> 0.53, 0.67 -> 0.67) | Live predictor waits 1 s, then learns for 1.5 s (as the detector already did) | [04](04_live_still_baseline/results.md) |
 
 ## Open problems found while measuring
 - **Finger movement disturbs table mode.** During finger-only takes (hand meant to be still) the table-mode tracker
@@ -30,9 +31,9 @@ Numbers marked *one session* come from a single recording session by one person 
 - **Previous-position prior** (stage 3, leave-a-session-out): correlation 0.51-0.64 -> 0.78-0.84, direction 68-77% ->
   86-88%. But this feeds the *true* previous position from the camera, which the live app does not have. It is an upper
   bound; the realistic test feeds back the model's own previous estimates.
-- **Live vs offline finger decisions diverge on an unseen session:** with the model trained on `main`, "which fingers"
-  agrees on 88.7% of windows on `main` takes but 64.7% on `day2` takes (stage 1: 97.5% / 95.4%). Cause not yet
-  investigated. `app/tests/test_pipeline.py` uses `main`.
+- **Nothing checks that the hand really was still while the live reference was learned.** If it moves in the first
+  2.5 s after the start or after space, every later finger decision is skewed. Candidate: reject a noisy reference and
+  start over. (The replays in [04](04_live_still_baseline/results.md) all start with a deliberate rest.)
 
 ## Planned: how the board is mounted (foam / cloth, and where on the hand)
 Keep everything else fixed, so that a difference can be attributed to the mount.
