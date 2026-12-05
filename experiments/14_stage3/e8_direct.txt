@@ -1,0 +1,13 @@
+method                    session | error (share of full curl) | NMSE of position | correlation
+rest                      main    |    28% |  1.20 |  0.00
+direct                    main    |    21% |  0.61 |  0.65
+direct, smoothed          main    |    23% |  0.69 |  0.58
+direct, smoothed, gated   main    |    26% |  0.95 |  0.35
+rest                      day2    |    34% |  1.19 |  0.00
+direct                    day2    |    26% |  0.63 |  0.63
+direct, smoothed          day2    |    28% |  0.72 |  0.56
+direct, smoothed, gated   day2    |    29% |  0.90 |  0.41
+rest                      day3    |    20% |  1.06 |  0.00
+direct                    day3    |    17% |  0.71 |  0.64
+direct, smoothed          day3    |    17% |  0.74 |  0.60
+direct, smoothed, gated   day3    |    18% |  0.81 |  0.54

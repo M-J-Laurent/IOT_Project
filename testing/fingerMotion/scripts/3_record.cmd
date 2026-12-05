@@ -14,7 +14,7 @@ set CAMARG=--cam %CAM%
 if /i "%PROTO%"=="hand" set CAMARG=
 if /i "%PROTO%"=="gesture" set CAMARG=
 echo === %PROTO% into data\%SUBJECT%\%TAG%   [%RATE% Hz, %BAUD% baud, camera: %CAMARG%] ===
-%PY% record.py --port %PORT% --rate %RATE% --baud %BAUD% %CAMARG% session %PROTO% --subject %SUBJECT% --tag %TAG%
+%PY% record.py --port %PORT% --rate %RATE% --baud %BAUD% %CAMARG% %VIDARG% session %PROTO% --subject %SUBJECT% --tag %TAG%
 goto :eof
 :usage
 echo usage: 3_record.cmd ^<single^|all^|combos^|hand^|gesture^|calib^> [tag]

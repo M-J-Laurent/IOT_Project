@@ -14,5 +14,11 @@ rem   BAUD 115200 -> RATE 104 at most     BAUD 460800 -> RATE 416     BAUD 92160
 if not defined RATE set RATE=416
 if not defined BAUD set BAUD=460800
 
+rem Save the camera video with recordings and camera tests (1 = yes, 0 = no). The videos show you; they stay on this
+rem computer (gitignored, not shared). Check them with:  python review_video.py <take or folder>
+if not defined SAVEVIDEO set SAVEVIDEO=1
+set VIDARG=
+if "%SAVEVIDEO%"=="1" set VIDARG=--save-video
+
 for %%I in ("%~dp0..") do set ROOT=%%~fI
 set PY="%ROOT%\.venv\Scripts\python.exe"

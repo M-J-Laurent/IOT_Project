@@ -175,6 +175,9 @@ def finalize(rows, arrivals, spec: Spec, cfg, tl: Timeline, cam_log=None, tm=0.0
 
 def add_camera(rec: dict, cam_log, tm: float, calib: dict, rel: np.ndarray):
     """Camera frames (host clock) -> positions on the IMU timeline; same zero (movement start) for both."""
+    frames = [(c[0] - tm, bool(c[1]), c[-1]) for c in cam_log if isinstance(c[-1], dict)]
+    if frames:
+        rec["cam_video"] = frames
     ct = np.array([c[0] for c in cam_log]) - tm
     valid = np.array([c[1] for c in cam_log], dtype=bool)
     ang = np.array([c[2] for c in cam_log])
@@ -222,7 +225,7 @@ def check_quality(rec: dict, cfg) -> dict:
     """Judge a take before it is kept: written to a temporary folder and loaded exactly as the analysis will load it."""
     with tempfile.TemporaryDirectory() as tmp:
         try:
-            q = quality.assess(Recording(save(rec, cfg, Path(tmp))))
+            q = quality.assess(Recording(save(rec, cfg, Path(tmp), video=False)))
         except ValueError as e:
             q = dict(verdict="unusable", score=0, categories={}, reasons=[str(e)], metrics={})
     rec["quality"] = q
@@ -230,7 +233,7 @@ def check_quality(rec: dict, cfg) -> dict:
     return q
 
 
-def save(rec: dict, cfg, folder: Path | None = None) -> Path:
+def save(rec: dict, cfg, folder: Path | None = None, video: bool = True) -> Path:
     spec: Spec = rec["spec"]
     folder = folder or DATA / spec.subject / spec.tag
     folder.mkdir(parents=True, exist_ok=True)
@@ -272,6 +275,9 @@ def save(rec: dict, cfg, folder: Path | None = None) -> Path:
         "quality": rec.get("quality"),
     }
     path.with_suffix(".json").write_text(json.dumps(meta, indent=2))
+    if video and rec.get("cam_video"):
+        from video_io import save_video
+        save_video(path, rec["cam_video"])
     return path
 
 
@@ -316,7 +322,9 @@ def connect_cam(args, subject: str):
             raise SystemExit(f"Camera calibration for '{subject}' is unusable:\n  " + "\n  ".join(problems)
                              + f"\nRun: python record.py --cam {args.cam} camcalib --subject {subject}")
         cam.mcp_sign = cam.calib.get("mcp_sign", 1.0)
-        print("Camera ready - keep the hand fully in view while recording.")
+        cam.save_video = getattr(args, "save_video", False)
+        print("Camera ready - keep the hand fully in view while recording."
+              + ("  Video is saved with each take (it shows you; stays on this computer)." if cam.save_video else ""))
     return cam
 
 
@@ -543,6 +551,8 @@ def main():
     # 1000 = same as the app; 500 clipped on fast wrist rotations (hand takes), see experiments/README.md
     ap.add_argument("--gyro-dps", type=int, default=1000, choices=[125, 245, 500, 1000, 2000])
     ap.add_argument("--cam", help="webcam index (0, 1, ...) or 'fake': record camera ground truth alongside the IMU")
+    ap.add_argument("--save-video", action="store_true",
+                    help="with --cam: also save the camera frames and hand landmarks of each take (video_io.py)")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("ports").set_defaults(fn=cmd_ports)

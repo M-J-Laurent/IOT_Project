@@ -1,0 +1,32 @@
+E2 T0                                        NMSE 0.487  corr 0.72  direction 83%  per finger [0.65, 0.38, 0.38, 0.43, 0.58]  by session {'main': 0.497, 'day2': 0.473, 'day3': 0.574}
+E2 T1                                        NMSE 0.377  corr 0.80  direction 88%  per finger [0.51, 0.26, 0.31, 0.37, 0.43]  by session {'main': 0.354, 'day2': 0.376, 'day3': 0.615}
+E2 T2                                        NMSE 0.493  corr 0.73  direction 83%  per finger [0.6, 0.44, 0.46, 0.51, 0.46]  by session {'main': 0.443, 'day2': 0.524, 'day3': 0.559}
+E2 T3                                        NMSE 0.403  corr 0.78  direction 87%  per finger [0.42, 0.38, 0.4, 0.44, 0.39]  by session {'main': 0.308, 'day2': 0.451, 'day3': 0.57}
+E3 day3 referee: 0..1 scale, as recorded     NMSE 0.574  corr 0.66  direction 83%  per finger [0.6, 0.34, 0.34, 0.63, 0.95]  by session {'day3': 0.574}
+E3 day3 referee: 0..1 scale, older takes re-timed NMSE 0.598  corr 0.65  direction 83%  per finger [0.58, 0.33, 0.39, 0.64, 1.04]  by session {'day3': 0.598}
+E3 day3 referee: linear, as recorded         NMSE 0.559  corr 0.66  direction 80%  per finger [0.56, 0.28, 0.33, 0.64, 0.98]  by session {'day3': 0.559}
+E3 day3 referee: linear, older takes re-timed NMSE 0.567  corr 0.66  direction 80%  per finger [0.51, 0.22, 0.33, 0.76, 1.02]  by session {'day3': 0.567}
+E4 choose wave      et                       NMSE 0.468  corr 0.77  direction 84%  per finger [0.55, 0.45, 0.46, 0.46, 0.42]  by session {'main': 0.423, 'day2': 0.487}
+E4 choose wave      hgb                      NMSE 0.472  corr 0.74  direction 83%  per finger [0.57, 0.44, 0.44, 0.47, 0.44]  by session {'main': 0.425, 'day2': 0.494}
+E4 choose wave      hgb-slow                 NMSE 0.477  corr 0.74  direction 84%  per finger [0.56, 0.44, 0.46, 0.48, 0.44]  by session {'main': 0.429, 'day2': 0.499}
+E4 choose base      hgb-slow                 NMSE 0.477  corr 0.74  direction 84%  per finger [0.58, 0.45, 0.45, 0.47, 0.44]  by session {'main': 0.426, 'day2': 0.508}
+E4 choose wave      et+mlp                   NMSE 0.484  corr 0.75  direction 84%  per finger [0.58, 0.39, 0.44, 0.52, 0.49]  by session {'main': 0.414, 'day2': 0.521}
+E4 choose base      hgb                      NMSE 0.492  corr 0.73  direction 83%  per finger [0.6, 0.44, 0.46, 0.51, 0.45]  by session {'main': 0.443, 'day2': 0.524}
+E4 choose waveonly  et                       NMSE 0.497  corr 0.75  direction 83%  per finger [0.55, 0.49, 0.5, 0.5, 0.45]  by session {'main': 0.459, 'day2': 0.513}
+E4 choose wave      hgb-slow+svr             NMSE 0.522  corr 0.73  direction 84%  per finger [0.55, 0.51, 0.5, 0.53, 0.51]  by session {'main': 0.413, 'day2': 0.578}
+E4 choose wave      et+svr                   NMSE 0.525  corr 0.74  direction 85%  per finger [0.56, 0.52, 0.51, 0.53, 0.5]  by session {'main': 0.418, 'day2': 0.58}
+E4 choose base      et                       NMSE 0.534  corr 0.75  direction 84%  per finger [0.6, 0.52, 0.52, 0.53, 0.5]  by session {'main': 0.5, 'day2': 0.547}
+E4 choose base      ridge                    NMSE 0.574  corr 0.68  direction 80%  per finger [0.91, 0.48, 0.47, 0.53, 0.48]  by session {'main': 0.535, 'day2': 0.62}
+E4 choose wave      ridge                    NMSE 0.579  corr 0.69  direction 80%  per finger [0.89, 0.48, 0.48, 0.55, 0.5]  by session {'main': 0.541, 'day2': 0.626}
+E4 choose base      mlp                      NMSE 0.582  corr 0.67  direction 80%  per finger [0.79, 0.43, 0.52, 0.58, 0.59]  by session {'main': 0.566, 'day2': 0.603}
+E4 choose wave      mlp                      NMSE 0.605  corr 0.65  direction 79%  per finger [0.76, 0.41, 0.5, 0.66, 0.69]  by session {'main': 0.526, 'day2': 0.656}
+E4 choose base      svr                      NMSE 0.614  corr 0.66  direction 82%  per finger [0.66, 0.56, 0.58, 0.65, 0.62]  by session {'main': 0.526, 'day2': 0.659}
+E4 choose wave      svr                      NMSE 0.640  corr 0.62  direction 81%  per finger [0.64, 0.64, 0.62, 0.65, 0.65]  by session {'main': 0.463, 'day2': 0.741}
+E5 choose cnn 20 epochs                      NMSE 0.410  corr 0.78  direction 84%  per finger [0.55, 0.37, 0.38, 0.37, 0.38]  by session {'main': 0.432, 'day2': 0.399}
+E5 choose cnn 20 epochs, rotated copies      NMSE 0.336  corr 0.83  direction 86%  per finger [0.47, 0.31, 0.33, 0.29, 0.28]  by session {'main': 0.336, 'day2': 0.338}
+E5 choose cnn 40 epochs, rotated copies      NMSE 0.335  corr 0.83  direction 86%  per finger [0.44, 0.3, 0.33, 0.29, 0.3]  by session {'main': 0.334, 'day2': 0.335}
+E5 choose cnn narrow 20 epochs, rotated copies NMSE 0.343  corr 0.83  direction 86%  per finger [0.44, 0.32, 0.35, 0.32, 0.29]  by session {'main': 0.339, 'day2': 0.347}
+E6 confirm day3: current kind (boosting, 88) NMSE 0.559  corr 0.66  direction 80%  per finger [0.56, 0.28, 0.33, 0.64, 0.98]  by session {'day3': 0.559}
+E6 confirm day3: network                     NMSE 0.515  corr 0.71  direction 80%  per finger [0.56, 0.34, 0.21, 0.5, 0.96]  by session {'day3': 0.515}
+E6 cheat: true direction, average size       NMSE 0.459  corr 0.74  direction 100%  per finger [0.39, 0.54, 0.48, 0.44, 0.46]  by session {'main': 0.444, 'day2': 0.477, 'day3': 0.282}
+E6 sanity: network trained on shuffled answers NMSE 1.067  corr 0.04  direction 50%  per finger [1.13, 1.06, 1.05, 1.03, 1.07]  by session {'main': 1.121, 'day2': 1.05}

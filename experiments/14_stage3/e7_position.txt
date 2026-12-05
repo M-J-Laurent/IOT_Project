@@ -1,0 +1,10 @@
+rest_tau_s = 8.0
+gate   method    | error (share of full curl, mean abs): main day2 day3 | NMSE of position: main day2 day3 | correlation: main day2 day3
+app    rest      |   28%   35%   21% |  1.20  1.18  1.06 |  0.00  0.00  0.00
+app    preset    |   41%   45%   41% |  2.07  1.60  5.12 |  0.00  0.05  0.18
+app    boosting  |   40%   44%   28% |  2.08  1.63  2.66 |  0.23  0.13  0.26
+app    network   |   39%   42%   35% |  1.83  1.52  4.27 |  0.21  0.18  0.19
+true   rest      |   28%   35%   21% |  1.20  1.18  1.06 |  0.00  0.00  0.00
+true   preset    |   44%   50%   48% |  2.21  1.78  6.30 |  0.16  0.07  0.22
+true   boosting  |   44%   42%   34% |  2.32  1.46  3.65 |  0.30  0.27  0.18
+true   network   |   39%   41%   43% |  1.83  1.37  5.81 |  0.27  0.29  0.19

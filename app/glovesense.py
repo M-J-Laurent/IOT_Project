@@ -353,9 +353,10 @@ def main():
     p.add_argument("--report", help="write the timing report to this JSON file")
     p.add_argument("--fingers", choices=list(fingerlib.SOURCES), default="keys")
     p.add_argument("--finger-model", help="for --fingers trained: which app/models/*.joblib (default: newest)")
-    p.add_argument("--finger-mode", choices=["pulse", "integrate"], default="pulse",
+    p.add_argument("--finger-mode", choices=["pulse", "integrate", "position"], default="pulse",
                    help="for --fingers trained: pulse = moving finger bends then relaxes (which finger); "
-                        "integrate = holds the curl amount (needs a model trained on webcam labels)")
+                        "integrate = adds up the old curl estimate (drifts badly); position = experimental curl network "
+                        "for all five fingers (experiments/14_stage3; shows less movement than real)")
     p.add_argument("--finger-confidence", type=float, default=0.0,
                    help="for --fingers trained: only report a finger when the model is more sure than this (0 = off). "
                         "About 0.6 or 0.7 for the extra-trees model: fewer false fingers when only the hand moves, more "

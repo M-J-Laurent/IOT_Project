@@ -185,7 +185,10 @@ class Recorder:
         cal = self.src.calibrator
         if cal and cal.state == "done":
             cv2.putText(c, "calibrated for this wearing", (16, H - 14), FONT, 0.55, GREY, 1, cv2.LINE_AA)
-        centred(c, "red finger in the 3D view = the model says it is moving", W // 2, H - 14, 0.55, GREY, 1)
+        note = "red finger in the 3D view = the model says it is moving"
+        if self.src.model.mode == "position":
+            note += "; finger bend = experimental curl estimate"
+        centred(c, note, W // 2, H - 14, 0.55, GREY, 1)
         return c
 
     def start(self):
@@ -228,6 +231,9 @@ def main():
     ap.add_argument("--mirror", action="store_true", help="show the camera like a mirror (default: as the camera sees it)")
     ap.add_argument("--finger-model", help="which app/models/*.joblib (default: newest)")
     ap.add_argument("--finger-confidence", type=float, default=0.0)
+    ap.add_argument("--finger-mode", choices=["pulse", "position"], default="pulse",
+                    help="pulse (default): a detected finger bends by a preset amount. position: EXPERIMENTAL curl "
+                         "estimate for every finger (experiments/14_stage3)")
     ap.add_argument("--left", action="store_true", help="draw a left hand")
     ap.add_argument("--no-calibrate", action="store_true", help="don't start with the finger calibration (k starts it)")
     ap.add_argument("--mount", choices=list(MOUNTS), default="auto")
@@ -237,7 +243,7 @@ def main():
     warnings.filterwarnings("ignore")
 
     # the same options `glovesense.py live --fingers trained` would use
-    a = argparse.Namespace(port=args.port, fingers="trained", finger_mode="pulse", finger_model=args.finger_model,
+    a = argparse.Namespace(port=args.port, fingers="trained", finger_mode=args.finger_mode, finger_model=args.finger_model,
                            finger_confidence=args.finger_confidence, left=args.left, mount=args.mount, table=False,
                            points=0, size=None, position=False, extent=0.09)       # extent: view closer than the app, to fill the panel
     cam = Webcam(None if args.cam == "fake" else int(args.cam))

@@ -56,6 +56,24 @@ confidence setting is replayed over the same movements (default: extra trees at 
 and `app/eval_runs/<time>/report.md` is written. `python camera_eval.py score <run folder> --config <model>@<confidence>`
 scores a saved run again. Keep the hand in view, also while moving it. Runs are for testing only: don't train on them.
 
+## Saved camera video
+`6_camera_eval.cmd` and `3_record.cmd` now keep the camera video and hand landmarks of every run or take
+(`SAVEVIDEO=0` in `scripts/config.cmd` turns it off). The videos show you and stay on this computer. From
+`testing\fingerMotion`:
+```
+.venv\Scripts\python.exe review_video.py ..\..\app\eval_runs\<time>            # writes <take>.review.mp4 to watch
+.venv\Scripts\python.exe review_video.py ..\..\app\eval_runs\<time> --rerun    # also runs the hand tracker again
+```
+A saved run can be scored again with any finger model (`camera_eval.py score`), and its camera answers can be checked by
+eye or redone with a better hand tracker. Recordings made before this have no video.
+
+## Experimental curl mode
+`--finger-mode position` (live view and demo recorder) bends every finger by a small network's estimate of how curled it
+is, instead of the preset bend. Needs `app/models/curl_<subject>.npz`. Red still means "the which-finger model says it
+is moving". On recorded sessions it beats leaving the hand at rest and keeps unmoved fingers fairly still, but it shows
+only about 25-40% of the real movement and is **not tested live** (`../experiments/14_stage3`). Calibration does not
+change it. The default is unchanged.
+
 ## Quick finger calibration (each time you put the board on)
 With a "mix" model, `live --fingers trained` and the demo recorder start with a calibration after the still reference:
 for each finger in turn, 3 s to get ready, then 8 s curling and straightening **only that finger** (about 1 minute,

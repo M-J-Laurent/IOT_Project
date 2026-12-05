@@ -142,6 +142,7 @@ class HandCam:
         self._win_ready = False
         self.mcp_sign = 1.0  # +1/-1: which direction of the signed knuckle angle is flexion (set by calibration)
         self.overlay: list[str] = []  # extra text lines for the preview (app/camera_eval.py)
+        self.save_video = False  # also keep the frames of the logged period (video_io.py)
         self._log: list | None = None
         self._run = False
         self._lock = threading.Lock()
@@ -204,9 +205,14 @@ class HandCam:
                 rigid, mcp = finger_parts(lm)
             ang = rigid + self.mcp_sign * mcp
             self.latest = (t, valid, ang)
+            video = []
+            if self.save_video and self._log is not None:    # before the preview draws on the frame
+                from video_io import pack
+                image_lm = [[p.x, p.y, p.z] for p in res.hand_landmarks[0]] if valid else None
+                video = [pack(frame, image_lm, lm if valid else None)]
             with self._lock:
                 if self._log is not None:
-                    self._log.append((t, valid, ang, rigid, mcp))
+                    self._log.append((t, valid, ang, rigid, mcp, *video))
             if self.preview:
                 self._draw(frame, res, valid, ang)
 
@@ -246,6 +252,7 @@ class FakeCam:
         self.follow = None  # set by recorder: callable(host_time) -> (5,) position
         self.latest = (0.0, False, np.zeros(5))
         self.overlay: list[str] = []
+        self.save_video = False
         self._log = None
         self._run = False
 
@@ -271,7 +278,14 @@ class FakeCam:
             ang = np.interp(pos, [0.0, 0.5, 1.0], [240, 90, 15]) + rng.normal(0, 2, 5)
             self.latest = (t, True, ang)
             if self._log is not None:
-                self._log.append((t, True, ang))
+                if self.save_video:                          # a plain test picture with a frame counter
+                    import cv2
+                    from video_io import pack
+                    img = np.full((480, 640, 3), 80, np.uint8)
+                    cv2.putText(img, f"fake {len(self._log)}", (40, 240), cv2.FONT_HERSHEY_SIMPLEX, 2, (255, 255, 255), 3)
+                    self._log.append((t, True, ang, pack(img, np.full((21, 3), 0.5), np.zeros((21, 3)))))
+                else:
+                    self._log.append((t, True, ang))
             time.sleep(1 / 30)
 
     FAKE_CALIB = {f: {"open": 15.0, "rest": 90.0, "curl": 240.0} for f in FINGERS}

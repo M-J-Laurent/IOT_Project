@@ -107,10 +107,19 @@ class FingerPredictor:
         self.edges = band_edges(self.fs)
         self.settle_s, self.baseline_s, self.rest_tau_s, self.mode = settle_s, baseline_s, rest_tau_s, mode
         self.min_conf = min_conf
+        self.curl = None
+        if mode == "position":          # experimental: a separate network estimates each finger's curl (curl_net.py)
+            from curl_net import CurlNet
+            path = MODELS / f"curl_{self.m.get('subject', 'jay')}.npz"
+            if not path.exists():
+                raise SystemExit(f"--finger-mode position needs {path.name} in app/models/ "
+                                 "(made by experiments/14_stage3/e10_export.py)")
+            self.curl = CurlNet(path)
         self.reset()
 
     def reset(self):
         self.segs = []
+        self.recent_curl = []   # position mode: the last three estimates, averaged (0.3 s)
         self.buffer = None      # last HIST_BUFFER_S seconds of samples, for models with history features
         self.t_settle = 0.0     # sample time skipped while the hand settles
         self.t_base = 0.0       # sample time collected for the still baseline
@@ -168,6 +177,10 @@ class FingerPredictor:
                 r = self.m["reg3"][j]
                 if r is not None:
                     self.pos[j] += float(r.predict(xr)[0]) * dt / self.m["win"]
+        if self.mode == "position":     # curl network for all five; stages 1-2 only decide which fingers are coloured
+            self.recent_curl = (self.recent_curl + [self.curl.predict(seg, self.base_sig)])[-3:]
+            self.pos = np.clip(0.5 + 0.5 * np.mean(self.recent_curl, axis=0), 0, 1)   # 0.5 rest, 0 fully curled
+            return self.pos.copy()
         if self.mode == "pulse":                                 # moving fingers bend, the rest relax (~0.15 s)
             target = np.where(self.active, 0.15, 0.5)
             self.pos += (target - self.pos) * (1 - np.exp(-dt / 0.15))

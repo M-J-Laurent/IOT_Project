@@ -169,6 +169,7 @@ def run(a):
         raise SystemExit("Camera calibration is unusable:\n  " + "\n  ".join(problems)
                          + "\nRun scripts\\2_calibrate_camera.cmd in testing/fingerMotion first.")
     cam.mcp_sign = cam.calib.get("mcp_sign", 1.0)
+    cam.save_video = a.save_video
     predictor = None
     try:
         predictor = FingerPredictor(cfg.rate_hz, path=a.live_model, min_conf=a.live_confidence)
@@ -480,6 +481,8 @@ def main():
     p.add_argument("--live-model", help="model shown on screen (default: newest in app/models)")
     p.add_argument("--live-confidence", type=float, default=0.0)
     p.add_argument("--yes", action="store_true", help="start without waiting for Enter")
+    p.add_argument("--save-video", action="store_true",
+                   help="keep the camera video of the run, to check what really happened (review_video.py)")
     s = sub.add_parser("score")
     s.add_argument("folder")
     for q in (p, s):
