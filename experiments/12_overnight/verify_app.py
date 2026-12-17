@@ -3,6 +3,7 @@ Run with the app venv (no PyTorch needed). Reads only; models are trained into t
 import json
 import subprocess
 import sys
+import tempfile
 import time
 import warnings
 from collections import Counter
@@ -24,7 +25,7 @@ from labels import FINGERS  # noqa: E402
 from sklearn.metrics import f1_score  # noqa: E402
 
 warnings.filterwarnings("ignore")
-SCRATCH = Path(r"C:\Users\jayzs\AppData\Local\Temp\claude\bebc777fa99757ba\286be796-1403-4378-83fe-bdbdf711c7c2\scratchpad\verify_mix")
+SCRATCH = Path(tempfile.gettempdir()) / "glovesense_verify_mix"
 CANDIDATE = HERE / "models" / "fingers_jay_overnight_mix.joblib"
 SESSIONS = ("main", "day2", "day3", "day4", "day5")
 

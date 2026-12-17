@@ -20,6 +20,7 @@ import hashlib
 import json
 import os
 import sys
+import tempfile
 import time
 import warnings
 from concurrent.futures import ProcessPoolExecutor
@@ -42,8 +43,7 @@ import quality  # noqa: E402
 warnings.filterwarnings("ignore")
 SESSIONS = ("main", "day2", "day3", "day4", "day5")
 WHICH = ("main", "day2", "day3")
-CACHE = Path(os.environ.get("OVERNIGHT_CACHE",
-                            r"C:\Users\jayzs\AppData\Local\Temp\claude\bebc777fa99757ba\286be796-1403-4378-83fe-bdbdf711c7c2\scratchpad\ovn_cache"))
+CACHE = Path(os.environ.get("OVERNIGHT_CACHE", Path(tempfile.gettempdir()) / "glovesense_ovn_cache"))
 RESULTS = HERE / "results" / "results.jsonl"
 WORKERS = 12
 WIN, HOP = 0.5, 0.1
